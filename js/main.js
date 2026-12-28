@@ -47,6 +47,8 @@ function dress() { // rebuild the baker only when the look changes
   scene.remove(old); window.pandeserya.player = player;
 }
 dress();
+let layout = layoutFor(G.S.stage, G.S.area), stage = G.S.stage;
+player.position.set(layout.start.x, 0, layout.start.z);
 
 // ---------- pathfinding on a small grid ----------
 const CELL = .4;

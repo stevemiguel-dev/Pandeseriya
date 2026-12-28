@@ -24,11 +24,11 @@ export function createUI(game) {
     award(10 + gain + (perfect ? 10 : 0), perfect ? 'Flawless batch!' : baked);
   });
   function award(xp, why) {
+    if (G.S.skills.aral) xp = Math.round(xp * 1.25);
     const up = G.addXp(xp);
     toast(`+${xp} XP · ${why}`);
     if (up) { sfx('unlock'); toast(`Baker level ${up}! +1 skill point, and tips go up 2%.`, true); }
     hud();
-    if (G.S.skills.aral) xp = Math.round(xp * 1.25);
   }
 
   const hearts = n => '♥'.repeat(n) + '<i>' + '♡'.repeat(5 - n) + '</i>';
@@ -77,11 +77,9 @@ export function createUI(game) {
       return `<div class="row ${met ? '' : 'locked'}"><span class="face" style="--s:#${n.look.skin.toString(16)};--h:#${n.look.hair.toString(16).padStart(6, '0')};--c:#${n.look.shirt.toString(16).padStart(6, '0')}"></span><div class="grow"><b>${n.name}</b><div><small>${n.role}${met ? ' · loves ' + RECIPES[n.likes].name : ''}</small></div></div><span class="hearts">${hearts(G.hearts(n.id))}</span></div>`;
     }).join('')],
 
-        me: meView,
+    me: meView,
     skills: skillsView,
-
     settings: () => ['Settings', `
-    
       <div class="row"><div class="grow"><b>Music</b></div><button class="btn" data-do="set" data-id="music">${G.S.settings.music ? 'On' : 'Off'}</button></div>
       <div class="row"><div class="grow"><b>Sound effects</b></div><button class="btn" data-do="set" data-id="sfx">${G.S.settings.sfx ? 'On' : 'Off'}</button></div>
       <div class="row"><div class="grow"><b>Baking skill checks</b><div><small>Off gives 10 XP per batch</small></div></div><button class="btn" data-do="set" data-id="skill">${G.S.settings.skill ? 'On' : 'Off'}</button></div>

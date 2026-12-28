@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pandeserya</title>
+<meta name="claude:search" content="Pandeserya is a cozy 2.5D Filipino bakery life sim. Bake pandesal and other breads, serve neighbors, earn pesos and decorate a little neighborhood panaderya. Warm isometric 3D style, in the spirit of relaxed village life games.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap" rel="stylesheet">
+<link href="css/style.css" rel="stylesheet">
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="game" aria-label="Your bakery and neighborhood"></canvas>
+<div id="layer"></div>
+<header id="hud">
+  <div class="tagpaper" id="money"></div>
+  <small id="day">Day 1</small>
+  <button class="tagpaper" id="stock" data-open="stock" aria-label="Bread on hand"></button>
+</header>
+<div id="goal" class="note"></div>
+<div id="toasts" aria-live="polite"></div>
+<button id="act" hidden></button>
+<button id="book-btn" aria-label="Open your notebook"></button>
+<div id="book" hidden>
+  <section role="dialog" aria-labelledby="panel-title">
+    <header><h2 id="panel-title"></h2><button id="close" aria-label="Close">✕</button></header>
+    <nav id="tabs"></nav>
+    <div id="panel-body"></div>
+  </section>
+</div>
+<div id="skill" hidden>
+  <div class="card-skill"><b></b><div class="dial"><div class="ring"></div><div class="needle"></div><kbd-hint>Space / tap</kbd-hint></div><em></em></div>
+</div>
+<div id="loading">Warming the oven…</div>
+<script>
+  window.pandeFail = m => { const l = document.getElementById('loading'); if (l) l.textContent = m || 'The bakery could not load. Please refresh.'; };
+  addEventListener('error', () => window.pandeFail(), true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

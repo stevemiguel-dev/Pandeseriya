@@ -78,6 +78,7 @@ export function createUI(game) {
       <div class="row"><div class="grow"><b>Music</b></div><button class="btn" data-do="set" data-id="music">${G.S.settings.music ? 'On' : 'Off'}</button></div>
       <div class="row"><div class="grow"><b>Sound effects</b></div><button class="btn" data-do="set" data-id="sfx">${G.S.settings.sfx ? 'On' : 'Off'}</button></div>
       <div class="row"><div class="grow"><b>Baking skill checks</b><div><small>Off gives 10 XP per batch</small></div></div><button class="btn" data-do="set" data-id="skill">${G.S.settings.skill ? 'On' : 'Off'}</button></div>
+      <div class="row"><div class="grow"><b>Auto next day</b></div><button class="btn" data-do="set" data-id="autoDay">${G.S.settings.autoDay ? 'On' : 'Off'}</button></div>    
       <p class="sub">Your bakery saves automatically in this browser.</p>
       <button class="btn ghost" data-do="view" data-id="intro">How to play</button>
       <button class="btn danger" data-do="reset">${confirmReset ? 'Tap again to erase everything' : 'Start over'}</button>`],

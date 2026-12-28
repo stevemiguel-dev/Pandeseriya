@@ -12,7 +12,7 @@ const fresh = () => ({
   ovens: [null, null], // { recipe, start, end }
   owned: {}, hidden: {}, paints: { cream: true }, paint: 'cream',
   served: 0, xp: 0, friends: {}, day: 1, clock: 0,
-  settings: { music: true, sfx: true, skill: true }, seenIntro: false,
+  settings: { music: true, sfx: true, skill: true, autoDay: false }, seenIntro: false,
 });
 
 export let S = fresh();

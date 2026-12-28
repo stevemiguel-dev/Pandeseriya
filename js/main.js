@@ -28,7 +28,7 @@ const hemi = new THREE.HemisphereLight(0xfff6e0, 0x8a7a55, 1.5); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xfff0cc, 2.2);
 sun.position.set(7, 14, 9); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 45 });
+Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 90 });
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
 
@@ -249,6 +249,30 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
+// zoom: mouse wheel, + / - keys, or pinch
+const pinch = new Map();
+function zoom(f) {
+  camera.zoom = Math.max(.6, Math.min(1.6, camera.zoom * f));
+  camera.updateProjectionMatrix();
+}
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? .92 : 1.08); }, { passive: false });
+addEventListener('keydown', e => {
+  if (ui.modal || e.ctrlKey || e.metaKey) return;
+  if (e.key === '-') zoom(.9); else if (e.key === '=' || e.key === '+') zoom(1.1);
+});
+canvas.addEventListener('pointerdown', e => {
+  pinch.set(e.pointerId, e);
+  if (pinch.size > 1) { playerPath = []; pending = null; }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!pinch.has(e.pointerId)) return;
+  const gap = () => { const [a, b] = [...pinch.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+  const before = pinch.size === 2 ? gap() : 0;
+  pinch.set(e.pointerId, e);
+  if (before) zoom(gap() / before);
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => pinch.delete(e.pointerId));
+
 // ---------- day cycle ----------
 const SKY = [
   [0, 0xf7d9c0, 0xffd6a0, 1.8, 'Umaga'], [.25, 0xbfe4ea, 0xfff2d4, 2.3, 'Tanghali'],
@@ -257,7 +281,7 @@ const SKY = [
 const DAY = 420, ca = new THREE.Color(), cb = new THREE.Color();
 function daylight(dt) {
   G.S.clock += dt / DAY;
-  if (G.S.clock >= 1) { G.S.clock -= 1; G.S.day++; G.save(); }
+  if (G.S.area === 'home') G.S.clock = Math.min(END, G.S.clock + dt / DAY);
   const k = G.S.clock, i = SKY.findIndex((s, n) => k >= s[0] && k < SKY[n + 1][0]);
   const a = SKY[i], b = SKY[i + 1], f = (k - a[0]) / (b[0] - a[0]);
   const e = f * f * (3 - 2 * f);
@@ -267,6 +291,27 @@ function daylight(dt) {
   hemi.intensity = .65 + sun.intensity * .38;
   ui.clockLabel(`Day ${G.S.day} · ${a[4]}`);
   return Math.max(0, Math.min(1, (2 - sun.intensity) / 1.1));
+}
+
+// ---------- end of day ----------
+const END = .8; // the clock stops at nightfall until the next day starts
+const dayBar = document.body.appendChild(document.createElement('div'));
+dayBar.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);display:flex;gap:8px;white-space:nowrap';
+dayBar.innerHTML = '<button class="btn">Next day ▶</button><button class="btn ghost"></button>';
+dayBar.hidden = true;
+const [nextBtn, autoBtn] = dayBar.children;
+let nightFor = 0;
+function nextDay() { G.S.clock = 0; G.S.day++; G.save(); sfx('bell'); }
+nextBtn.onclick = () => { nextDay(); nextBtn.blur(); };
+autoBtn.onclick = () => { G.S.settings.autoDay = !G.S.settings.autoDay; G.save(); autoBtn.blur(); };
+function endOfDay(dt) {
+  const over = G.S.area === 'home' && G.S.clock >= END && !ui.modal;
+  const show = over && !G.S.settings.autoDay;
+  nightFor = over && G.S.settings.autoDay ? nightFor + dt : 0;
+  if (nightFor > 3) { nightFor = 0; nextDay(); }
+  dayBar.hidden = !show;
+  dayBar.style.display = show ? 'flex' : 'none';
+  autoBtn.textContent = `Auto: ${G.S.settings.autoDay ? 'On' : 'Off'}`;
 }
 
 const draw = createOutline(renderer, scene, camera);
@@ -298,7 +343,7 @@ function frame(now) {
   marker.material.opacity = .6 + Math.sin(t * 8) * .3;
 
   spawnIn -= dt;
-  if (G.S.area === 'home' && spawnIn <= 0 && customers.length < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
+  if (G.S.area === 'home' && G.S.clock < END && spawnIn <= 0 < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
     spawnCustomer(); spawnIn = 7 + Math.random() * 9 - (G.S.stage >= 2 && G.S.owned.table ? 2 : 0);
   }
   for (let i = customers.length - 1; i >= 0; i--) {
@@ -322,6 +367,7 @@ function frame(now) {
 
   const night = daylight(dt);
   world.update(t, dt, G.S, night, player.position);
+  endOfDay(dt);
 
   // camera drifts gently toward the player (more on narrow screens)
   const narrow = innerWidth / innerHeight < .9;
@@ -329,7 +375,7 @@ function frame(now) {
   focus.lerp(goal, Math.min(1, dt * 3));
   camera.position.copy(focus).addScaledVector(camDir, 40); camera.lookAt(focus);
   camera.updateMatrixWorld();
-  sun.position.set(focus.x + 7, 14, focus.z + 9); sun.target.position.copy(focus);
+  sun.position.set(focus.x + 14, 28, focus.z + 18); sun.target.position.copy(focus);
 
   ui.tick(camera, nearest(), dt);
   slow += dt;

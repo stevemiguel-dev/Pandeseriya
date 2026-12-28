@@ -9,8 +9,9 @@ export const STAGES = [
 
 import { VENDORS, TOWNSFOLK } from './town.js';
 
-const HOME_GRID = { minx: -5.7, minz: -4.6, maxx: 5.7, maxz: 6.7 };
-const SAKAY = { x: 4.8, z: 6.4, face: 0, label: 'Ride to the bayan' };
+const HOME_GRID = { minx: -5.7, minz: -4.6, maxx: 8.8, maxz: 6.7 };
+const PARKED = [7.7, 11.1, 4.2, 5.65]; // the jeepney
+const SAKAY = { x: 8.4, z: 6.2, face: Math.PI, label: 'Ride to the bayan' };
 const OX = 100;
 const BAYAN = {
   grid: { minx: OX - 13, minz: -8, maxx: OX + 13, maxz: 9 },
@@ -38,7 +39,7 @@ const KUBO = {
   },
   blockers: [
     [-3.8, -3.4, -3.3, 2.4], [-3.8, 3.4, -3.3, -2.9], // walls
-    [-2.8, -1.6, -2.9, -2], [1.5, 3, -2.9, -2.3], [-1.1, 1.1, .7, 1.5],
+    [-2.8, -1.6, -2.9, -2], [1.5, 3, -2.9, -2.3], [-1.1, 1.1, .7, 1.5], PARKED,
   ],
   queue: [{ x: 0, z: 2.2 }, { x: -1.3, z: 2.5 }, { x: 1.3, z: 2.7 }],
   ovenTags: [{ x: -2.2, z: -2.4, y: 1.7 }],
@@ -57,6 +58,7 @@ const SHOP = {
   blockers: [
     [-5.6, -1.6, -5, -3.6], [-.9, .9, -5, -4.1], [2.6, 6, -5, -4.1], [-2.6, 2.9, .5, 1.5], [-6, -5.1, -2.4, 1.4],
     [-5.9, 1.55, 4.95, 5.15], [3.85, 6.1, 4.95, 5.15], // front fence
+    PARKED,
   ],
   queue: [{ x: .1, z: 2.15 }, { x: -1.3, z: 2.35 }, { x: 1.3, z: 2.55 }],
   ovenTags: [{ x: -4.6, z: -4.3, y: 2.45 }, { x: -2.6, z: -4.3, y: 2.45 }],

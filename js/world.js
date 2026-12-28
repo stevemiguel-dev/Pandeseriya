@@ -20,10 +20,11 @@ export function buildWorld(scene) {
   const tag = (g, id) => { g.traverse(o => (o.userData.station = id)); pickables.push(g); return g; };
 
   // ---------- ground & street ----------
-  box(root, 70, .4, 70, 0x9cc46c, 0, -.3, 0, 0);
-  box(root, 70, .06, 3.4, 0x8d8780, 0, -.09, 8.6, 0);
-  for (let x = -30; x < 31; x += 2.4) box(root, 1.1, .02, .14, 0xf2e3a6, x, -.05, 8.6, 0);
-  box(root, 14, .1, 1.7, 0xd8c6a5, 0, -.07, 6, .03);
+  box(root, 116, .4, 116, 0x9cc46c, 0, -.3, 0, 0);
+  box(root, 116, .06, 3.4, 0x8d8780, 0, -.09, 8.6, 0);
+  for (let x = -56; x < 57; x += 2.4) box(root, 1.1, .02, .14, 0xf2e3a6, x, -.05, 8.6, 0);
+  box(root, 116, .1, 1.7, 0xd8c6a5, 0, -.07, 6, .03);
+  box(root, 4.6, .1, 2.2, 0xd8c6a5, 9.2, -.071, 5.05, .03); // jeepney parking
   // floor: warm tiles
   for (let i = 0; i < 12; i++) for (let j = 0; j < 10; j++)
     box(shop, .98, .1, .98, (i + j) % 2 ? 0xd9a873 : 0xe6bd89, -5.5 + i, -.05, -4.5 + j, .02);
@@ -169,7 +170,8 @@ export function buildWorld(scene) {
     const g = group(root, x, 0, z, ry);
     box(g, 3.6, 1.1, 2.8, 0xcfc3b0, 0, .55, 0);           // concrete ground floor
     box(g, 3.9, 1.5, 3, wall, 0, 1.85, 0);                // wooden upper floor
-    const r = cone(g, 3, 1.35, roof, 0, 3.25, 0, 4); r.rotation.y = Math.PI / 4; r.scale.z = .8;
+    const top = group(g, 0, 3.25, 0); top.scale.z = .8;
+    cone(top, 3, 1.35, roof, 0, 0, 0, 4).rotation.y = Math.PI / 4;
     capiz(g, -.85, 1.9, 1.52, 0, 1.2, .9); capiz(g, .85, 1.9, 1.52, 0, 1.2, .9);
     box(g, .75, .95, .08, 0x7b4b2e, .9, .48, 1.42);
     return g;
@@ -177,6 +179,35 @@ export function buildWorld(scene) {
   house(-8.5, -9.5, 0xf3b6a0, 0xa5503c); house(-2.8, -10, 0xa9d3c2, 0x4f7f8c);
   house(3.2, -9.6, 0xf6d98b, 0x9a5b3f); house(-11.5, -2.5, 0xc7b8e0, 0x8c4a4a, Math.PI / 2);
   house(9.5, -10, 0xe9c4d0, 0x5d7a55);
+
+  // outskirts, so the neighborhood carries on when zoomed out
+  house(-19, -9, 0xf6d98b, 0x8c4a4a, Math.PI / 2); house(-19, 1, 0xa9d3c2, 0x9a5b3f, Math.PI / 2);
+  house(-15, -17, 0xe9c4d0, 0x4f7f8c); house(-6, -18, 0xc7b8e0, 0x5d7a55); house(3, -17.5, 0xf3b6a0, 0x9a5b3f);
+  house(12, -18, 0xf6d98b, 0xa5503c); house(18, -9, 0xa9d3c2, 0x8c4a4a); house(19, 1, 0xf3b6a0, 0x4f7f8c);
+  house(-17, 16, 0xe9c4d0, 0x5d7a55); house(14, 16, 0xc7b8e0, 0xa5503c); house(23, 15, 0xf6d98b, 0x4f7f8c);
+
+  // looban: a small informal settlement across the road
+  const barong = (x, z, wall, tin, ry = 0) => {
+    const g = group(root, x, 0, z, ry);
+    box(g, 2, 1.3, 1.7, wall, 0, .65, 0, .04);
+    box(g, .8, .7, .06, 0x8a5636, -.55, .75, .87, .02);                     // plywood patch
+    box(g, .55, .95, .08, 0x5a3b28, .45, .48, .87, .02);                    // door
+    box(g, .08, .4, .5, 0x3d2c25, 1.02, .8, 0, .02);                        // window
+    const roof = group(g, 0, 1.42, 0); roof.rotation.x = .14;
+    box(roof, 2.35, .09, 2.1, tin, 0, 0, 0, .02);
+    for (let i = -4; i <= 4; i++) box(roof, .05, .04, 2.1, 0x8d8780, i * .26, .06, 0, .01);
+    box(roof, .8, .05, .7, 0xa45f3c, .5, .08, -.4, .02);                    // rust patch
+    for (const [tx, tz] of [[-.65, .4], [.55, .55]]) {                      // tires hold the roof down
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(.2, .08, 8, 16), mat(0x2e2a28));
+      tire.position.set(tx, .14, tz); tire.rotation.x = Math.PI / 2; roof.add(tire);
+    }
+  };
+  barong(-5, 13.4, 0xb58b5a, 0x9aa7ad); barong(-2.4, 13.9, 0x7fa6b5, 0xb8734f, -.12);
+  barong(.3, 13.3, 0xc9a65a, 0xaeb6b9, .1); barong(-3.8, 16.4, 0xa9b89a, 0xb8734f, .08); barong(-.8, 16.6, 0xb57a48, 0x9aa7ad, -.1);
+  for (const x of [1.9, 3.7]) cyl(root, .05, .05, 1.5, 0x8a7560, x, .75, 14.6);
+  box(root, 1.8, .02, .02, 0x6b5a48, 2.8, 1.45, 14.6, 0);
+  [0xf08ab0, 0xffffff, 0x4f8fc0].forEach((c, i) => box(root, .4, .5, .03, c, 2.25 + i * .55, 1.18, 14.6, .01));
+  for (const [x, c] of [[-6.5, 0x3f86b8], [1.6, 0xd8503c]]) cyl(root, .3, .3, .75, c, x, .38, 14.1);
 
   // sari-sari store
   const ss = group(root, 8.1, 0, -4.5);
@@ -209,11 +240,13 @@ export function buildWorld(scene) {
     ball(g, .45, 0x5c9e4c, 0, .3, 0); ball(g, .34, 0x6fb257, .35, .22, .15); ball(g, .3, 0x4f8f45, -.34, .2, .1);
     if (flower) for (let i = 0; i < 12; i++) ball(g, .07, flower, Math.sin(i * 2.4) * .42, .4 + (i % 4) * .1, Math.cos(i * 2.4) * .36);
   };
-  bush(6.8, 4.6, 1, 0xe64d8a); bush(7, 3.2, .8); bush(-7, 5.6, 1.1, 0xe64d8a); bush(7.2, -1.2, 1, 0xf2784b);
-  bush(12, -5.5, 1, 0xf4d03f); bush(-7.2, 1, .9); bush(-7.2, -2.5, 1, 0xffffff); bush(-5, 11.3, 1.2); bush(3, 11.6, 1, 0xf2784b); bush(8.5, 5.4, .7, 0xffffff);
-  for (let i = 0; i < 260; i++) { // grass tufts & tiny flowers
-    const x = ((i * 7.31) % 36) - 18, z = ((i * 3.77 + i * i * .13) % 34) - 17;
-    if ((Math.abs(x) < 7 && z > -6 && z < 7) || (z > 6.6 && z < 10.6)) continue;
+  bush(6.8, 4.6, 1, 0xe64d8a); bush(7, 3.2, .8); bush(-7, 4.5, 1.1, 0xe64d8a); bush(7.2, -1.2, 1, 0xf2784b);
+  bush(12, -5.5, 1, 0xf4d03f); bush(-7.2, 1, .9); bush(-7.2, -2.5, 1, 0xffffff); bush(-5, 11.3, 1.2); bush(3, 11.6, 1, 0xf2784b); bush(12.3, 3.9, .7, 0xffffff);
+  palm(-23, -4); palm(-13, -14, 4.2); palm(8, -14.5); palm(16, -14, 4); palm(23, -4); palm(-10, 17, 4); palm(8, 16.5); palm(19, 11.5);
+  for (const [x, z] of [[-22, -14], [-15, -6], [-10, -14], [0, -14], [22, -13], [15, 4], [22, 3.5], [-21, 3.5], [-15, 13], [6, 13.5], [11, 12.5], [-8, 14]]) bush(x, z, 1.1);
+  for (let i = 0; i < 900; i++) { // grass tufts & tiny flowers
+    const x = ((i * 7.31) % 80) - 40, z = ((i * 3.77 + i * i * .13) % 76) - 38;
+    if ((Math.abs(x) < 7 && z > -6 && z < 7) || (z > 4.9 && z < 10.6)) continue;
     const m = i % 9 ? cone(root, .07, .2, 0x7fae52, x, 0, z, 5) : ball(root, .07, i % 2 ? 0xfff3a0 : 0xffb3c6, x, -.02, z);
     m.castShadow = false;
   }
@@ -311,9 +344,10 @@ export function buildWorld(scene) {
 
   const kubo = buildKubo(root, cooker, tag);
 
-  const stop = group(root, 4.8, 0, 8.1);
+  const stop = group(root, 9.2, 0, 4.9);
   makeJeepney(stop, 0xd8503c, 'BAYAN');
   tag(stop, 'sakay');
+  const post = group(root, 7.4, 0, 5.7); cyl(post, .05, .05, 1.8, 0x6b5a48, 0, .9, 0, 8); textPanel(post, 'SAKAYAN', 1.1, .32, '#fff1a8', '#4b2e22', 0, 1.8, .06);
   const bayan = buildBayan(scene, tag);
 
   function applyState(S) {

@@ -103,3 +103,8 @@ kbd-hint { font-size: 1rem; opacity: .7; }
 em.great { color: #a86b00; } em.good { color: var(--green); } em.miss { color: var(--red); }
 @media (max-width: 500px) { .need { margin-right: 6px; } #tabs button { font-size: .72rem; } .row { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+#ride { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: var(--kraft); font-size: 1.6rem; text-align: center; }
+.jeep { position: relative; width: 150px; height: 62px; border: 3px solid var(--ink); border-radius: 14px 34px 8px 8px; background: linear-gradient(#fff8e8 0 16%, #7cb4d6 16% 50%, #c4503c 50%); animation: rumble .25s infinite alternate; }
+.jeep i { position: absolute; bottom: -16px; left: 18px; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink); background: #d9d2c3; }
+.jeep i + i { left: auto; right: 18px; }
+@keyframes rumble { to { translate: 0 -5px; } }

@@ -2,7 +2,7 @@
 // The camera is orthographic, so depth is linear and flat surfaces stay clean.
 import * as THREE from 'three';
 
-export const LINE = { width: 0.9, strength: .99, color: 0x4b2e22 }; // tune the look here
+export const LINE = { width: 1.25, strength: .85, color: 0x4b2e22 }; // tune the look here
 
 export function createOutline(renderer, scene, camera) {
   const size = new THREE.Vector2();

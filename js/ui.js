@@ -4,6 +4,7 @@ import * as G from './state.js';
 import { INGREDIENTS, RECIPES, DECOR, PAINTS, NEIGHBORS } from './data.js';
 import { STAGES, layoutFor } from './layout.js';
 import { sfx, applyAudio } from './audio.js';
+import { VENDORS, TOWNSFOLK, FARE } from './town.js';
 import { icon } from './icons.js';
 import { createSkillCheck } from './skill.js';
 
@@ -15,7 +16,7 @@ export function createUI(game) {
   let view = null, arg = null, confirmReset = false;
   const panel = $('book'), body = $('panel-body'), bubbles = new Map(), ovenTags = [0, 1].map(() => $('layer').appendChild(el('div', 'oventag')));
   const v = new THREE.Vector3();
-  let cam = null, baked = null;
+  let cam = null, baked = null, riding = false, said = '';
   const skill = createSkillCheck(grades => {
     const gain = grades.reduce((n, g) => n + { great: 10, good: 5, miss: 0 }[g], 0);
     const perfect = grades.every(g => g === 'great');
@@ -48,14 +49,14 @@ export function createUI(game) {
       const running = G.S.ovens.map((o, i) => o && i < G.ovenCount() ? `<div class="row oven" data-oven="${i}">${breadIcon(o.recipe)}<div class="grow"><b>Oven ${i + 1}: ${RECIPES[o.recipe].name}</b><div class="bar"><u></u></div></div><button class="btn" data-do="collect" data-id="${i}">Take out</button></div>` : '').join('');
       return [`Bake · ${STAGES[G.S.stage].tool}`, running + Object.entries(RECIPES).map(([id, r]) => (r.stage || 0) > G.S.stage ? `<div class="row locked">${breadIcon(id)}<div class="grow"><b>${r.name}</b><div><small>Needs a real pugon (your own panaderya)</small></div></div></div>` : G.unlocked(id) ? `
         <div class="row">${breadIcon(id)}<div class="grow"><b>${r.name}</b> <small>makes ${G.batchOf(id)} · ${G.timeOf(id)}s · ₱${r.price} each</small><div>${needs(r)}</div></div>
-        <button class="btn" data-do="bake" data-id="${id}" ${free && G.canBake(id) ? '' : 'disabled'}>Bake</button></div>` : `
+        <button class="btn" data-do="bake" data-id="${id}" ${free && G.canBake(id) && G.S.area === 'home' ? '' : 'disabled'}>Bake</button></div>` : `
         <div class="row locked">${breadIcon(id)}<div class="grow"><b>${r.name}</b><div><small>Unlocks after ${r.unlock} sales (${G.S.served}/${r.unlock})</small></div></div></div>`).join('') +
         `<button class="btn ghost" data-do="view" data-id="pantry">Buy ingredients</button>`];
     },
-    pantry: () => ['Pantry & supplies', Object.entries(INGREDIENTS).map(([id, i]) => `
-      <div class="row">${icon(id)}<div class="grow"><b>${i.name}</b><div><small>You have ${G.S.pantry[id]}</small></div></div>
-      <button class="btn" data-do="buy" data-id="${id}" data-n="1" ${G.S.money >= i.price ? '' : 'disabled'}>+1 · ₱${i.price}</button>
-      <button class="btn" data-do="buy" data-id="${id}" data-n="5" ${G.S.money >= i.price * 5 ? '' : 'disabled'}>+5 · ₱${i.price * 5}</button></div>`).join('')],
+    stall: v => [VENDORS[v].name, `<p class="quote">“${said}”</p>${VENDORS[v].goods.map(id => shopRow(id, v)).join('')}
+      <p class="sub">Suki: ${(G.S.suki[v] || 0) % 5}/5 purchases to a free extra</p>`],
+    talk: id => [TOWNSFOLK[id].name, `<p class="sub">${TOWNSFOLK[id].role}</p><p class="quote">“${said}”</p><button class="btn big" data-do="chat">Kwentuhan pa</button>`],
+    pantry: () => G.S.area === 'bayan' ? ['Buy', '<p class="quote">You’re in town! Walk up to a stall in the palengke.</p>'] : ['Delivery to your door', `<p class="sub">The palengke in the bayan is cheaper.</p>` + Object.keys(INGREDIENTS).map(id => shopRow(id)).join('')],
     stock: () => ['Inventory', `${(l => `<div class="levelline">Baker level ${l.lv}<div class="bar"><u style="width:${l.into / l.need * 100}%"></u></div><small>${l.into}/${l.need}</small></div>`)(G.level())}<h3>Fresh bread</h3><div class="grid">${Object.entries(RECIPES).map(([id, r]) => `<div class="card">${breadIcon(id)}<b>${G.S.bread[id]}</b><small>${r.name}</small></div>`).join('')}</div>
       <h3>Ingredients</h3><div class="grid">${Object.entries(INGREDIENTS).map(([id, i]) => `<div class="card">${icon(id)}<b>${G.S.pantry[id]}</b><small>${i.name}</small></div>`).join('')}</div>`],
     decor: () => G.S.stage < 2 ? upgradeView() : ['Decorate', Object.entries(DECOR).map(([id, d]) => `
@@ -82,6 +83,12 @@ export function createUI(game) {
       <button class="btn danger" data-do="reset">${confirmReset ? 'Tap again to erase everything' : 'Start over'}</button>`],
   };
 
+  const line = list => list[Math.random() * list.length | 0];
+  const shopRow = (id, vendor) => {
+    const i = INGREDIENTS[id], p = G.priceOf(id, !!vendor);
+    const b = n => `<button class="btn" data-do="buy" data-id="${id}" data-n="${n}" ${vendor ? `data-v="${vendor}"` : ''} ${G.S.money >= p * n ? '' : 'disabled'}>+${n} · ₱${p * n}</button>`;
+    return `<div class="row">${icon(id)}<div class="grow"><b>${i.name}</b><div><small>You have ${G.S.pantry[id]}</small></div></div>${b(1)}${b(5)}</div>`;
+  };
   function upgradeView() {
     const next = STAGES[G.S.stage + 1], lv = G.level().lv, busy = G.S.ovens.some(Boolean);
     const check = (ok, text) => `<div>${ok ? '✔' : '○'} ${text}</div>`;
@@ -97,7 +104,7 @@ export function createUI(game) {
     if (view === 'serve' && arg.state !== 'waiting') return close();
     const [title, html] = VIEWS[view](arg);
     $('panel-title').textContent = title;
-    const tabbed = !['intro', 'serve'].includes(view);
+    const tabbed = !['intro', 'serve', 'stall', 'talk'].includes(view);
     $('tabs').hidden = !tabbed;
     if (tabbed) $('tabs').innerHTML = [['bake', 'Bake'], ['pantry', 'Buy'], ['stock', 'Stock'], ['decor', G.S.stage < 2 ? 'Upgrade' : 'Decor'], ['friends', 'Friends'], ['settings', 'More']]
       .map(([id, t]) => `<button data-tab="${id}" class="${view === id ? 'on' : ''}">${t}</button>`).join('');
@@ -105,7 +112,9 @@ export function createUI(game) {
     body.innerHTML = html; body.scrollTop = scroll;
   }
   function open(name, a) {
-    view = name; arg = a; confirmReset = false; panel.hidden = false; body.scrollTop = 0; render(); sfx('click');
+    view = name; arg = a;
+    if (name === 'stall') said = line(VENDORS[a].lines);
+    if (name === 'talk') said = line(TOWNSFOLK[a].lines); confirmReset = false; panel.hidden = false; body.scrollTop = 0; render(); sfx('click');
     (body.querySelector('.btn:not([disabled])') || $('close')).focus({ preventScroll: true });
   }
   function close() {
@@ -123,6 +132,7 @@ export function createUI(game) {
     let goal = next ? `Next recipe: ${next.name} (${G.S.served}/${next.unlock} sales)` : 'All recipes unlocked. Make the bakery yours!';
     if (up) goal = `Goal: ${G.S.stage ? 'your own panaderya' : 'a lata oven'} · ₱${Math.min(G.S.money, up.cost)}/${up.cost} · Lv ${Math.min(G.level().lv, up.level)}/${up.level}`;
     if (G.S.served === 0) goal = !Object.values(G.S.bread).some(Boolean) ? (oven ? (Date.now() < oven.end ? 'Your pandesal is baking…' : 'Take the bread out!') : 'Cook pandesal in your kaldero') : waiting ? 'Serve your first neighbor at your table' : 'A neighbor is on the way…';
+    if (G.S.area === 'bayan') goal = 'Buy at the palengke, then ride the KALYE jeepney home.';
     $('goal').textContent = goal;
   }
   function refresh() { hud(); render(); }
@@ -130,7 +140,8 @@ export function createUI(game) {
   body.addEventListener('click', e => {
     const b = e.target.closest('[data-do]');
     if (!b) return;
-    const { do: act, id, n } = b.dataset;
+    const { do: act, id, n, v: vendor } = b.dataset;
+    if (act === 'chat') { said = line(TOWNSFOLK[arg].lines.filter(l => l !== said)); sfx('pop'); return render(); }
     if (act === 'start') { sfx('bell'); return close(); }
     if (act === 'view') return open(id);
     if (act === 'bake' && G.startBake(id)) {
@@ -140,7 +151,10 @@ export function createUI(game) {
       return;
     }
     if (act === 'collect' && G.collect(+id)) sfx('pop');
-    if (act === 'buy' && G.buy(id, +n)) sfx('coin');
+    if (act === 'buy') {
+      const got = G.buy(id, +n, vendor);
+      if (got) { sfx('coin'); if (got.free) toast(`${VENDORS[vendor].name}: “Suki, dagdag ko na ’yan!” +1 ${INGREDIENTS[id].name}`, true); }
+    }
     if (act === 'decor' && G.buyDecor(id)) sfx('unlock');
     if (act === 'upgrade' && G.upgrade()) {
       sfx('unlock'); close(); game.changed(); hud();
@@ -203,7 +217,7 @@ export function createUI(game) {
     }
     for (const [c, b] of bubbles) if (c.state !== 'waiting' || !game.customers.includes(c)) { b.remove(); bubbles.delete(c); }
     ovenTags.forEach((tag, i) => {
-      const o = i < G.ovenCount() && G.S.ovens[i];
+      const o = G.S.area === 'home' && i < G.ovenCount() && G.S.ovens[i];
       tag.hidden = !o;
       if (!o) return;
       const left = Math.max(0, o.end - Date.now()), p = 1 - left / (o.end - o.start);
@@ -217,7 +231,7 @@ export function createUI(game) {
     act.hidden = !near || !!view || skill.active;
     if (near) {
       const o = near.startsWith('oven') && G.S.ovens[+near[4]];
-      const label = o && Date.now() >= o.end ? 'Take out bread' : { oven0: 'Bake', oven1: 'Bake', pantry: 'Open pantry', catalog: G.S.stage < 2 ? 'Upgrade' : 'Decorate', counter: game.customers.some(c => c.state === 'waiting') ? 'Serve customer' : 'Check stock' }[near];
+      const label = o && Date.now() >= o.end ? 'Take out bread' : { oven0: 'Bake', oven1: 'Bake', pantry: 'Open pantry', sakay: `Ride to the bayan · ₱${FARE}`, uwi: 'Ride home', ...Object.fromEntries(Object.entries(VENDORS).map(([k, x]) => ['stall_' + k, `Buy from ${x.name}`])), ...Object.fromEntries(Object.entries(TOWNSFOLK).map(([k, x]) => ['talk_' + k, `Talk to ${x.name}`])), catalog: G.S.stage < 2 ? 'Upgrade' : 'Decorate', counter: game.customers.some(c => c.state === 'waiting') ? 'Serve customer' : 'Check stock' }[near];
       if (act.dataset.l !== label) { act.dataset.l = label; act.innerHTML = `<kbd>E</kbd> ${label}`; }
     }
     if (view === 'bake') body.querySelectorAll('.oven').forEach(row => {
@@ -231,10 +245,20 @@ export function createUI(game) {
     if (timer > .4) { timer = 0; hud(); }
   }
 
+  // the jeepney ride: cover the screen, swap areas underneath
+  function ride(to, swap) {
+    riding = true; close();
+    const card = $('ride');
+    card.querySelector('b').textContent = to === 'bayan' ? 'Bayad po! Papuntang bayan…' : 'Para po! Uuwi na…';
+    card.hidden = false;
+    setTimeout(() => { swap(); hud(); }, 700);
+    setTimeout(() => { card.hidden = true; riding = false; }, 2000);
+  }
   hud();
   return {
+    ride, get riding() { return riding; },
     open, close, refresh, tick, toast, float,
     clockLabel: s => { if ($('day').textContent !== s) $('day').textContent = s; },
-    get modal() { return !!view || skill.active; },
+    get modal() { return !!view || skill.active || riding; },
   };
 }

@@ -4,7 +4,7 @@ import * as G from './state.js';
 import { NEIGHBORS, RECIPES } from './data.js';
 import { buildWorld, DECOR_BLOCKERS } from './world.js';
 import { makeCharacter } from './characters.js';
-import { layoutFor } from './layout.js';
+import { layoutFor, RETURN_AT } from './layout.js';
 import { createOutline } from './outline.js';
 import { createUI } from './ui.js';
 import { initAudio, sfx } from './audio.js';
@@ -30,22 +30,29 @@ sun.position.set(7, 14, 9); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 45 });
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
-scene.add(sun);
+scene.add(sun, sun.target);
 
 const world = buildWorld(scene);
 world.applyState(G.S);
 
 const player = makeCharacter(scene, { skin: 0xc98e62, shirt: 0xf2b84b, pants: 0x5d7a55, hair: 0x2c1c14, style: 'baker', apron: 0xfffaf0 });
-let layout = layoutFor(G.S.stage), stage = G.S.stage;
+let layout = layoutFor(G.S.stage, G.S.area), stage = G.S.stage;
 player.position.set(layout.start.x, 0, layout.start.z);
 
 // ---------- pathfinding on a small grid ----------
-const CELL = .4, MINX = -5.7, MINZ = -4.6, NX = 29, NZ = 29; // reaches z 6.6 (bench, street edge)
+const CELL = .4;
+let MINX, MINZ, NX, NZ;
+function useGrid() {
+  const g = layout.grid;
+  MINX = g.minx; MINZ = g.minz; NX = Math.round((g.maxx - g.minx) / CELL) + 1; NZ = Math.round((g.maxz - g.minz) / CELL) + 1;
+}
+useGrid();
 function blocked(x, z) {
-  if (x < MINX || x > 5.7 || z < MINZ || z > 6.7) return true;
+  const g = layout.grid;
+  if (x < g.minx || x > g.maxx || z < g.minz || z > g.maxz) return true;
   const hit = ([a, b, c, d]) => x > a - .22 && x < b + .22 && z > c - .22 && z < d + .22;
   if (layout.blockers.some(hit)) return true;
-  if (G.S.stage < 2) return false;
+  if (G.S.stage < 2 || G.S.area !== 'home') return false;
   return Object.entries(DECOR_BLOCKERS).some(([id, r]) => G.S.owned[id] && !G.S.hidden[id] && hit(r));
 }
 const cellOf = (x, z) => [Math.max(0, Math.min(NX - 1, Math.round((x - MINX) / CELL))), Math.max(0, Math.min(NZ - 1, Math.round((z - MINZ) / CELL)))];
@@ -149,6 +156,10 @@ function use(id) {
     else ui.open('bake');
   } else if (id === 'pantry') ui.open('pantry');
   else if (id === 'catalog') ui.open('decor');
+  else if (id === 'sakay') travel('bayan');
+  else if (id === 'uwi') travel('home');
+  else if (id.startsWith('stall_')) ui.open('stall', id.slice(6));
+  else if (id.startsWith('talk_')) ui.open('talk', id.slice(5));
   else {
     const c = customers.filter(c => c.state === 'waiting').sort((a, b) => a.slot - b.slot)[0];
     c ? ui.open('serve', c) : ui.open('stock');
@@ -195,14 +206,29 @@ canvas.addEventListener('pointerdown', e => {
   }
 });
 
+function travel(to) {
+  if (ui.riding) return;
+  if (!G.ride(to)) { sfx('no'); ui.toast('Pamasahe is ₱2. Sell some bread first.'); return; }
+  sfx('bell');
+  playerPath = []; pending = null; arrivedFace = null; keys.clear();
+  ui.ride(to, () => {
+    customers.splice(0).forEach(c => scene.remove(c.mesh));
+    layout = layoutFor(G.S.stage, to); useGrid(); spawnIn = 3;
+    const at = to === 'bayan' ? layout.start : RETURN_AT;
+    player.position.set(at.x, 0, at.z); player.rotation.y = Math.PI;
+    focus.set(at.x, .9, to === 'bayan' ? at.z - 2.8 : at.z * .5);
+    resize();
+  });
+}
 const ui = createUI({
-  customers, serve, decline, interact, goTo,
+  customers, serve, decline, interact, goTo, travel,
   changed: () => {
     world.applyState(G.S);
     if (G.S.stage === stage) return;
     const moved = layoutFor(G.S.stage) !== layout;
-    stage = G.S.stage; layout = layoutFor(stage);
+    stage = G.S.stage; layout = layoutFor(stage, G.S.area);
     if (!moved) return;
+    useGrid();
     customers.splice(0).forEach(c => scene.remove(c.mesh));
     playerPath = []; pending = null; spawnIn = 3;
     player.position.set(layout.start.x, 0, layout.start.z);
@@ -216,7 +242,8 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   const a = innerWidth / innerHeight;
   span = a > 1.35 ? 12.6 : a > .9 ? 16 / a * 1.05 : Math.min(21, 10 / a);
-  if (G.S.stage < 2) span *= .8;
+  if (G.S.area === 'bayan') span *= 1.25;
+  else if (G.S.stage < 2) span *= .8;
   camera.top = span / 2; camera.bottom = -span / 2; camera.right = span * a / 2; camera.left = -camera.right;
   camera.updateProjectionMatrix();
 }
@@ -271,7 +298,7 @@ function frame(now) {
   marker.material.opacity = .6 + Math.sin(t * 8) * .3;
 
   spawnIn -= dt;
-  if (spawnIn <= 0 && customers.length < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
+  if (G.S.area === 'home' && spawnIn <= 0 && customers.length < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
     spawnCustomer(); spawnIn = 7 + Math.random() * 9 - (G.S.stage >= 2 && G.S.owned.table ? 2 : 0);
   }
   for (let i = customers.length - 1; i >= 0; i--) {
@@ -294,14 +321,15 @@ function frame(now) {
   });
 
   const night = daylight(dt);
-  world.update(t, dt, G.S, night);
+  world.update(t, dt, G.S, night, player.position);
 
   // camera drifts gently toward the player (more on narrow screens)
   const narrow = innerWidth / innerHeight < .9;
-  const goal = new THREE.Vector3(player.position.x * (narrow ? .8 : .12), .9, player.position.z * (narrow ? .5 : .1) + (narrow ? 0 : .2));
+  const goal = G.S.area === 'bayan' ? new THREE.Vector3(player.position.x, .9, player.position.z - 2.8) : new THREE.Vector3(player.position.x * (narrow ? .8 : .12), .9, player.position.z * (narrow ? .5 : .1) + (narrow ? 0 : .2));
   focus.lerp(goal, Math.min(1, dt * 3));
   camera.position.copy(focus).addScaledVector(camDir, 40); camera.lookAt(focus);
   camera.updateMatrixWorld();
+  sun.position.set(focus.x + 7, 14, focus.z + 9); sun.target.position.copy(focus);
 
   ui.tick(camera, nearest(), dt);
   slow += dt;
@@ -312,6 +340,6 @@ renderer.setAnimationLoop(frame);
 addEventListener('pagehide', G.save);
 
 // Debug / future automation hook
-window.pandeserya = { G, customers, serve, goTo, spawnCustomer, player, ui };
+window.pandeserya = { travel, G, customers, serve, goTo, spawnCustomer, player, ui };
 document.getElementById('loading')?.remove();
 if (!G.S.seenIntro) ui.open('intro');

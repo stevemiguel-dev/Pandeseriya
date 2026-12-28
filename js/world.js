@@ -5,6 +5,8 @@ import { box, ball, cyl, cone, group, mat, textPanel, breadMesh } from './kit.js
 import { PAINTS, RECIPES } from './data.js';
 
 import { buildKubo } from './kubo.js';
+import { buildBayan } from './bayan.js';
+import { makeJeepney } from './jeepney.js';
 
 export const DECOR_BLOCKERS = {
   table: [2.9, 5.3, 2.3, 4.1], bangko: [-4.6, -2.2, 5.6, 6.3], halaman: [-6, -5.1, 3.8, 5],
@@ -309,6 +311,11 @@ export function buildWorld(scene) {
 
   const kubo = buildKubo(root, cooker, tag);
 
+  const stop = group(root, 4.8, 0, 8.1);
+  makeJeepney(stop, 0xd8503c, 'BAYAN');
+  tag(stop, 'sakay');
+  const bayan = buildBayan(scene, tag);
+
   function applyState(S) {
     shop.visible = S.stage >= 2; kubo.group.visible = S.stage < 2;
     kubo.pot.visible = S.stage === 0; kubo.lata.visible = S.stage === 1;
@@ -320,7 +327,8 @@ export function buildWorld(scene) {
 
   return {
     pickables, ovens, applyState, showStock, decor,
-    update(t, dt, S, night) {
+    update(t, dt, S, night, player) {
+      if (S.area === 'bayan') return bayan.update(t, dt, night, player);
       animated.forEach(f => f(t, dt));
       const d = new Date();
       hourHand.rotation.z = -((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2;

@@ -35,9 +35,18 @@ scene.add(sun, sun.target);
 const world = buildWorld(scene);
 world.applyState(G.S);
 
-const player = makeCharacter(scene, { skin: 0xc98e62, shirt: 0xf2b84b, pants: 0x5d7a55, hair: 0x2c1c14, style: 'baker', apron: 0xfffaf0 });
-let layout = layoutFor(G.S.stage, G.S.area), stage = G.S.stage;
-player.position.set(layout.start.x, 0, layout.start.z);
+let player, worn;
+function dress() { // rebuild the baker only when the look changes
+  const key = JSON.stringify(G.S.look);
+  if (key === worn) return;
+  worn = key;
+  const old = player;
+  player = makeCharacter(scene, G.S.look);
+  if (!old) return;
+  player.position.copy(old.position); player.rotation.y = old.rotation.y;
+  scene.remove(old); window.pandeserya.player = player;
+}
+dress();
 
 // ---------- pathfinding on a small grid ----------
 const CELL = .4;
@@ -98,7 +107,7 @@ function spawnCustomer(forceId) {
   mesh.position.set(side * 11, 0, 6.4);
   const spot = layout.queue[slot];
   customers.push({
-    npc, recipe, qty, slot, mesh, state: 'arriving', patience: 150,
+    npc, recipe, qty, slot, mesh, state: 'arriving', patience: 150 + (G.S.skills.pasensya ? 60 : 0),
     line: npc.hello[Math.random() * npc.hello.length | 0],
     path: [new THREE.Vector3(2.7, 0, 6.4), new THREE.Vector3(2.7, 0, 3.9), new THREE.Vector3(spot.x, 0, spot.z)],
   });
@@ -224,6 +233,7 @@ const ui = createUI({
   customers, serve, decline, interact, goTo, travel,
   changed: () => {
     world.applyState(G.S);
+    dress();
     if (G.S.stage === stage) return;
     const moved = layoutFor(G.S.stage) !== layout;
     stage = G.S.stage; layout = layoutFor(stage, G.S.area);

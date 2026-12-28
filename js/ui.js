@@ -7,6 +7,7 @@ import { sfx, applyAudio } from './audio.js';
 import { VENDORS, TOWNSFOLK, FARE } from './town.js';
 import { icon } from './icons.js';
 import { createSkillCheck } from './skill.js';
+import { meView, skillsView } from './me.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
@@ -25,8 +26,9 @@ export function createUI(game) {
   function award(xp, why) {
     const up = G.addXp(xp);
     toast(`+${xp} XP · ${why}`);
-    if (up) { sfx('unlock'); toast(`Baker level ${up}! Customers now tip 2% more.`, true); }
+    if (up) { sfx('unlock'); toast(`Baker level ${up}! +1 skill point, and tips go up 2%.`, true); }
     hud();
+    if (G.S.skills.aral) xp = Math.round(xp * 1.25);
   }
 
   const hearts = n => '♥'.repeat(n) + '<i>' + '♡'.repeat(5 - n) + '</i>';
@@ -74,7 +76,12 @@ export function createUI(game) {
       const met = G.S.friends[n.id];
       return `<div class="row ${met ? '' : 'locked'}"><span class="face" style="--s:#${n.look.skin.toString(16)};--h:#${n.look.hair.toString(16).padStart(6, '0')};--c:#${n.look.shirt.toString(16).padStart(6, '0')}"></span><div class="grow"><b>${n.name}</b><div><small>${n.role}${met ? ' · loves ' + RECIPES[n.likes].name : ''}</small></div></div><span class="hearts">${hearts(G.hearts(n.id))}</span></div>`;
     }).join('')],
+
+        me: meView,
+    skills: skillsView,
+
     settings: () => ['Settings', `
+    
       <div class="row"><div class="grow"><b>Music</b></div><button class="btn" data-do="set" data-id="music">${G.S.settings.music ? 'On' : 'Off'}</button></div>
       <div class="row"><div class="grow"><b>Sound effects</b></div><button class="btn" data-do="set" data-id="sfx">${G.S.settings.sfx ? 'On' : 'Off'}</button></div>
       <div class="row"><div class="grow"><b>Baking skill checks</b><div><small>Off gives 10 XP per batch</small></div></div><button class="btn" data-do="set" data-id="skill">${G.S.settings.skill ? 'On' : 'Off'}</button></div>
@@ -107,7 +114,7 @@ export function createUI(game) {
     $('panel-title').textContent = title;
     const tabbed = !['intro', 'serve', 'stall', 'talk'].includes(view);
     $('tabs').hidden = !tabbed;
-    if (tabbed) $('tabs').innerHTML = [['bake', 'Bake'], ['pantry', 'Buy'], ['stock', 'Stock'], ['decor', G.S.stage < 2 ? 'Upgrade' : 'Decor'], ['friends', 'Friends'], ['settings', 'More']]
+    if (tabbed) $('tabs').innerHTML = [['bake', 'Bake'], ['pantry', 'Buy'], ['stock', 'Stock'], ['decor', G.S.stage < 2 ? 'Upgrade' : 'Decor'], ['friends', 'Friends'],['me', 'Me'], ['skills', 'Skills'], ['settings', 'More']]
       .map(([id, t]) => `<button data-tab="${id}" class="${view === id ? 'on' : ''}">${t}</button>`).join('');
     const scroll = body.scrollTop;
     body.innerHTML = html; body.scrollTop = scroll;
@@ -165,6 +172,9 @@ export function createUI(game) {
     if (act === 'paint' && G.setPaint(id)) sfx('pop');
     if (act === 'serve') { const c = arg; close(); return game.serve(c); }
     if (act === 'decline') { const c = arg; close(); return game.decline(c); }
+    if (act === 'look') { G.S.look[id] = +n; G.save(); sfx('pop'); }
+    if (act === 'style') { G.S.look.style = id; G.save(); sfx('pop'); }
+    if (act === 'learn' && G.learn(id)) sfx('unlock');
     if (act === 'set') { G.S.settings[id] = !G.S.settings[id]; G.save(); applyAudio(G.S.settings); sfx('click'); }
     if (act === 'reset') {
       if (!confirmReset) confirmReset = true;

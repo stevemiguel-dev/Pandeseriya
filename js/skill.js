@@ -1,8 +1,10 @@
 // Timing-ring skill check shown while kneading. Press when the needle is on the dough.
 import { sfx } from './audio.js';
 
+import { S } from './state.js';
+
 const STEPS = ['Knead the dough', 'Shape the bread', 'Into the pugon'];
-const GOOD = 52, GREAT = 15, SPEED = 270; // degrees, degrees, degrees per second
+let GOOD, GREAT, SPEED; // degrees, degrees, degrees per second
 
 export function createSkillCheck(onDone) {
   const root = document.getElementById('skill');
@@ -11,6 +13,7 @@ export function createSkillCheck(onDone) {
   let s = null;
 
   function round() {
+    GOOD = S.skills.wide ? 68 : 52; GREAT = S.skills.wide ? 22 : 15; SPEED = S.skills.steady ? 225 : 270;
     const start = 130 + Math.random() * 150;
     Object.assign(s, { start, angle: 0, wait: .7, judged: false });
     ring.style.background = `conic-gradient(var(--track) 0 ${start}deg, #ffd34d ${start}deg ${start + GREAT}deg, #8fc46a ${start + GREAT}deg ${start + GOOD}deg, var(--track) ${start + GOOD}deg)`;

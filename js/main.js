@@ -14,6 +14,7 @@ import { makeCharacter } from './characters.js';
 import { layoutFor, RETURN_AT } from './layout.js';
 import { createOutline } from './outline.js';
 import { createUI } from './ui.js';
+import { BEBANG } from './bebang.js';
 import { initAudio, sfx } from './audio.js';
 
 await startCloud();
@@ -123,6 +124,21 @@ function spawnCustomer(forceId) {
     line: npc.hello[Math.random() * npc.hello.length | 0],
     path: [new THREE.Vector3(2.7, 0, 6.4), new THREE.Vector3(2.7, 0, 3.9), new THREE.Vector3(spot.x, 0, spot.z)],
   });
+}
+// Once a day, after the morning rush starts. She never counts as a normal sale.
+function spawnBebang() {
+  if (G.S.maritesDay === G.S.day || !G.hasItem('mesa')) return;
+  const slot = queueSpots().findIndex((_, i) => !customers.some(c => c.slot === i));
+  if (slot < 0) return;
+  G.S.maritesDay = G.S.day; G.save();
+  const mesh = makeCharacter(scene, BEBANG.look), spot = queueSpots()[slot];
+  mesh.position.set(-11, 0, 6.4);
+  customers.push({
+    npc: BEBANG, bratty: true, slot, mesh, state: 'arriving', patience: 150,
+    line: BEBANG.hello[Math.random() * BEBANG.hello.length | 0],
+    path: [new THREE.Vector3(2.7, 0, 6.4), new THREE.Vector3(2.7, 0, 3.9), new THREE.Vector3(spot.x, 0, spot.z)],
+  });
+  ui.toast('Uh oh. Aling Bebang is coming…', true);
 }
 function leave(c, happy) {
   c.state = 'leaving'; c.happy = happy;
@@ -243,7 +259,7 @@ function travel(to) {
   });
 }
 const ui = createUI({
-  customers, serve, decline, interact, goTo, travel,
+  customers, leave, serve, decline, interact, goTo, travel,
   arrange: uid => { if (G.S.area === 'home') decorator.start(uid); },
   changed: () => {
     world.applyState(G.S);
@@ -379,11 +395,11 @@ function katulong(dt) {
   const done = G.S.ovens.findIndex(o => o && Date.now() >= o.end);
   if (done >= 0 && G.collect(done)) { sfx('pop'); return ui.refresh(); }
   const waiting = customers.filter(c => c.state === 'waiting').sort((a, b) => a.slot - b.slot);
-  const sale = waiting.find(c => G.S.bread[c.recipe] >= c.qty);
+  const sale = waiting.find(c => !c.bratty && G.S.bread[c.recipe] >= c.qty);
   if (sale) return serve(sale, HELPERS[helperId].xp);
   // Bake only what has run out and is not already in an oven.
   const out = id => !G.S.bread[id] && !G.S.ovens.some(o => o?.recipe === id) && G.canBake(id);
-  const want = waiting.find(c => out(c.recipe))?.recipe
+  const want = waiting.find(c => !c.bratty && out(c.recipe))?.recipe
     || (!Object.values(G.S.bread).some(Boolean) && !G.S.ovens.some(Boolean) && out('pandesal') ? 'pandesal' : null);
   if (want && G.startBake(want, Date.now(), helperId)) { sfx('bake'); ui.toast(`${HELPERS[helperId].name} is baking ${RECIPES[want].name}.`); ui.refresh(); }
 }
@@ -417,9 +433,10 @@ function frame(now) {
   marker.material.opacity = .6 + Math.sin(t * 8) * .3;
 
   if (!decorator.active) spawnIn -= dt;
-  if (!decorator.active && G.S.area === 'home' && G.S.clock < END && spawnIn <= 0 < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
+  if (!decorator.active && G.S.area === 'home' && G.S.clock < END && spawnIn <= 0 && customers.filter(c => !c.bratty && c.state !== 'leaving').length < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
     spawnCustomer(); spawnIn = 6 + Math.random() * 7 - (G.S.stage >= 2 && G.S.owned.table ? 2 : 0) - (has(G.S, 'balik') ? 1.5 : 0);
   }
+  if (!decorator.active && !ui.modal && G.S.area === 'home' && G.S.clock < END) spawnBebang();
   for (let i = customers.length - 1; i >= 0; i--) {
     const c = customers[i], m = walk(c.mesh, c.path, 2.5, dt);
     c.mesh.userData.animate(dt, m);

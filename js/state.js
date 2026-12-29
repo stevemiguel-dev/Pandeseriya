@@ -150,6 +150,10 @@ export function collect(i, now = Date.now()) {
   if (++S.mastery.batches % 4 === 0 && M.has(S, 'sayang')) S.pantry.flour++;
   S.ovens[i] = null; save(); return o.recipe;
 }
+export function tipBebang(money, xp) {
+  S.money += money; S.today.gold += money;
+  const up = addXp(xp); save(); return up;
+}
 export function sell(npcId, recipe, qty, mult = 1) {
   if (!(S.bread[recipe] >= qty)) return null;
   const fav = NEIGHBORS.find(n => n.id === npcId).likes === recipe;

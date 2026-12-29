@@ -10,6 +10,7 @@ import { sfx, applyAudio } from './audio.js';
 import { VENDORS, TOWNSFOLK, FARE } from './town.js';
 import { icon } from './icons.js';
 import { FURNITURE, CATEGORIES, BUFFS } from './furniture.js';
+import { createOrderGame, REWARD, TESTS } from './bebang.js';
 import { createSkillCheck } from './skill.js';
 import { meView } from './me.js';
 import { journalView, pick } from './journal.js';
@@ -90,7 +91,8 @@ export function createUI(game) {
       <h3>Ingredients</h3><div class="grid">${Object.entries(INGREDIENTS).map(([id, i]) => `<div class="card">${icon(id)}<b>${G.S.pantry[id]}</b><small>${i.name}</small></div>`).join('')}</div>`],
     decor: () => G.S.stage < 2 ? upgradeView() : ['Furniture shop', shopView() +
       `<h3>Wall paint</h3><div class="grid">${Object.entries(PAINTS).map(([id, p]) => `<button class="card paint ${G.S.paint === id ? 'on' : ''}" data-do="paint" data-id="${id}" ${G.S.paints[id] || G.S.money >= p.price ? '' : 'disabled'}><span class="swatch" style="background:#${p.hex.toString(16).padStart(6, '0')}"></span><small>${p.name}</small><b>${G.S.paint === id ? 'On wall' : G.S.paints[id] ? 'Use' : '₱' + p.price}</b></button>`).join('')}</div>`],
-    serve: c => [c.npc.name, `
+    serve: c => c.bratty ? [c.npc.name, `<p class="sub">${c.npc.role}</p><p class="quote">“${c.line}”</p><p class="sub">Her tests: <b>${Object.values(TESTS).join(' → ')}</b>. Pass all three to earn ₱${REWARD.money} and ${REWARD.xp} XP.</p>
+      <div class="actions"><button class="btn big" data-do="order">Take her order</button><button class="btn ghost" data-do="decline">Not today</button></div>`] : [c.npc.name, `
       <p class="sub">${c.npc.role} · <span class="hearts">${hearts(G.hearts(c.npc.id))}</span></p>
       <p class="quote">“${c.line}”</p>
       <div class="row">${breadIcon(c.recipe)}<div class="grow"><b>${c.qty} × ${RECIPES[c.recipe].name}</b><div><small>You have ${G.S.bread[c.recipe]}</small></div></div><b>₱${c.qty * RECIPES[c.recipe].price}+</b></div>
@@ -224,6 +226,10 @@ export function createUI(game) {
       return toast(G.S.stage === 2 ? 'Your own panaderya! Spanish bread and ensaymada await.' : 'Lata oven built! Bigger, faster batches.', true);
     }
     if (act === 'paint' && G.setPaint(id)) sfx('pop');
+    if (act === 'order') {
+      const c = arg; close(); c.state = 'ordering'; // she waits while you listen
+      visitor = c; return orderGame.begin();
+    }
     if (act === 'serve') { const c = arg; close(); return game.serve(c); }
     if (act === 'decline') { const c = arg; close(); return game.decline(c); }
     if (act === 'look') { G.S.look[id] = +n; G.save(); sfx('pop'); }
@@ -265,6 +271,11 @@ export function createUI(game) {
     at(f, pos, 2.3); $('layer').appendChild(f); setTimeout(() => f.remove(), 1400);
   }
 
+  const alarm = document.body.appendChild(el('button', 'btn'));
+  alarm.style.cssText = 'position:fixed;left:50%;bottom:150px;translate:-50% 0;z-index:9;background:#fff1a8;white-space:nowrap';
+  alarm.hidden = true;
+  alarm.onclick = () => { alarm.blur(); const c = game.customers.find(c => c.bratty && c.state === 'waiting'); if (c) open('serve', c); };
+
   let timer = 0;
   function tick(camera, near, dt) {
     cam = camera;
@@ -276,17 +287,24 @@ export function createUI(game) {
       let b = bubbles.get(c);
       if (!b && c.state === 'waiting') {
         b = $('layer').appendChild(el('button', 'bubble'));
-        b.setAttribute('aria-label', `${c.npc.name} wants ${c.qty} ${RECIPES[c.recipe].name}`);
+        b.setAttribute('aria-label', c.bratty ? `${c.npc.name} is waiting` : `${c.npc.name} wants ${c.qty} ${RECIPES[c.recipe].name}`);
         b.onclick = () => open('serve', c);
         bubbles.set(c, b);
       }
       if (b) {
-        const ok = G.S.bread[c.recipe] >= c.qty, html = `${icon(c.recipe)}×${c.qty}${ok ? ' <em>✓</em>' : ''}`;
+        const ok = !c.bratty && G.S.bread[c.recipe] >= c.qty, html = c.bratty ? '❗' : `${icon(c.recipe)}×${c.qty}${ok ? ' <em>✓</em>' : ''}`;
         if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
         at(b, c.mesh.position, 2.15);
       }
     }
     for (const [c, b] of bubbles) if (c.state !== 'waiting' || !game.customers.includes(c)) { b.remove(); bubbles.delete(c); }
+    // Pop-up while Aling Bebang is around. It never pauses the game.
+    const nosy = game.customers.find(c => c.bratty && (c.state === 'arriving' || c.state === 'waiting'));
+    alarm.hidden = !nosy || !!view || skill.active || orderGame.active || riding || editing;
+    if (nosy) {
+      const text = nosy.state === 'waiting' ? '❗ Aling Bebang is here! Tap to face her' : '❗ Aling Bebang is coming…';
+      if (alarm.textContent !== text) alarm.textContent = text;
+    }
     ovenTags.forEach((tag, i) => {
       const o = G.S.area === 'home' && i < G.ovenCount() && G.S.ovens[i];
       tag.hidden = !o;
@@ -325,6 +343,15 @@ export function createUI(game) {
     setTimeout(() => { swap(); hud(); }, 700);
     setTimeout(() => { card.hidden = true; riding = false; }, 2000);
   }
+  let visitor = null;
+  const orderGame = createOrderGame((won, words) => {
+    toast(`Aling Bebang: “${words}”`, true);
+    if (won) {
+      const up = G.tipBebang(REWARD.money, REWARD.xp);
+      sfx('coin'); toast(`+₱${REWARD.money} · +${REWARD.xp} XP`); levelUp(up);
+    }
+    game.leave(visitor, won); refresh();
+  });
   hud();
   return {
     ride, get riding() { return riding; },
@@ -332,6 +359,6 @@ export function createUI(game) {
     editing(on) { editing = on; for (const id of ['book-btn', 'goal']) $(id).style.visibility = on ? 'hidden' : ''; if (on) $('act').hidden = true; },
     open, close, refresh, tick, toast, float,
     clockLabel: s => { if ($('day').textContent !== s) $('day').textContent = s; },
-    get modal() { return !!view || skill.active || riding; },
+    get modal() { return !!view || skill.active || orderGame.active || riding; },
   };
 }

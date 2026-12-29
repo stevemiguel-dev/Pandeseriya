@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { has } from './mastery.js';
 import { HELPERS } from './katulong.js';
 import * as G from './state.js';
+import { createPets } from './pets.js';
 import { startCloud } from './cloud.js';
 import { NEIGHBORS, RECIPES } from './data.js';
 import { buildWorld } from './world.js';
@@ -347,7 +348,7 @@ function sleep() {
   veil.textContent = 'Zzz… sleeping in the kubo';
   setTimeout(() => { nextDay(); spawnIn = 3; veil.remove(); ui.toast('Magandang umaga!'); }, 1800);
 }
-function nextDay() { G.S.clock = 0; G.S.day++; const paid = G.payDay(); if (paid) ui.toast(paid, true); G.save(); sfx('bell'); }
+function nextDay() { G.S.clock = 0; G.S.day++; const luck = G.payPets(); if (luck) ui.toast(luck, true); const paid = G.payDay(); if (paid) ui.toast(paid, true); G.save(); sfx('bell'); }
 nextBtn.onclick = () => { nextDay(); nextBtn.blur(); };
 autoBtn.onclick = () => { G.S.settings.autoDay = !G.S.settings.autoDay; G.save(); autoBtn.blur(); };
 function endOfDay(dt) {
@@ -445,6 +446,7 @@ function frame(now) {
 
   // camera drifts gently toward the player (more on narrow screens)
   const narrow = innerWidth / innerHeight < .9;
+  pets(dt, G.S.area === 'home', G.S.pets);
   const goal = G.S.area === 'bayan' ? new THREE.Vector3(player.position.x, .9, player.position.z - 2.8) : new THREE.Vector3(player.position.x * (narrow ? .8 : .12), .9, player.position.z * (narrow ? .5 : .1) + (narrow ? 0 : .2));
   focus.lerp(goal, Math.min(1, dt * 3));
   camera.position.copy(focus).addScaledVector(camDir, 40); camera.lookAt(focus);
@@ -456,6 +458,7 @@ function frame(now) {
   if (slow > 2) { slow = 0; if (G.utang()) ui.toast('Aling Nena lent you some supplies. “Bayaran mo na lang ng pandesal!”', true); G.save(); }
   draw();
 }
+const pets = createPets(scene, layoutFor(0).grid, blocked);
 renderer.setAnimationLoop(frame);
 addEventListener('pagehide', G.save);
 

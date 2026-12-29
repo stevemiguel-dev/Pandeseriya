@@ -9,6 +9,7 @@ import { INGREDIENTS, RECIPES, EQUIPMENT, PAINTS, NEIGHBORS } from './data.js';
 import * as M from './mastery.js';
 
 import { HELPERS } from './katulong.js';
+import { PETS } from './pets.js';
 
 const KEY = 'pandeserya-save-v2';
 const fresh = () => ({
@@ -20,7 +21,7 @@ const fresh = () => ({
   served: 0, xp: 0, friends: {}, day: 1, clock: 0,
   settings: { music: true, sfx: true, skill: true, autoDay: false }, seenIntro: false,
   look: { skin: 0xc98e62, shirt: 0xf2b84b, pants: 0x5d7a55, hair: 0x2c1c14, style: 'baker', apron: 0xfffaf0, cap: 0xd8503c },
-  mastery: M.fresh(), helper: null,
+  mastery: M.fresh(), helper: null, pets: {}, today: { gold: 0, xp: 0 },
 });
 
 export let S = fresh();
@@ -94,9 +95,18 @@ export function level(xp = S.xp) {
   while (xp >= need) { xp -= need; lv++; need += 80; }
   return { lv, into: xp, need };
 }
+// Collection bonus: +1% gold and XP for each DIFFERENT shop item owned, placed or not. No cap.
+export const collectionBonus = () => new Set([...S.furniture.map(f => f.id), ...Object.keys(S.owned).filter(k => S.owned[k])]).size;
+// Leftover fractions are carried to the next reward, so 1% of a small sale is not lost to rounding.
+function boost(n, carry) {
+  const total = n * (100 + collectionBonus()) + (S[carry] || 0);
+  S[carry] = total % 100;
+  return Math.floor(total / 100);
+}
 export function addXp(n) {
   const before = level().lv;
-  S.xp += n; save();
+  const xp = boost(n, 'xpCarry');
+  S.xp += xp; S.today.xp += xp; save();
   return level().lv > before ? level().lv : null;
 }
 // Delivery to your door costs more than walking the palengke.
@@ -146,12 +156,25 @@ export function sell(npcId, recipe, qty, mult = 1) {
   const base = RECIPES[recipe].price * qty;
   const tip = Math.round(base * (hearts(npcId) * (M.has(S, 'town') ? 0.07 : 0.05) + (M.has(S, 'bango') ? 0.1 : 0) + (fav ? 0.1 : 0) + (level().lv - 1) * 0.02 + (M.has(S, 'ngiti') ? 0.1 : 0)));
   S.bread[recipe] -= qty; const bonus = M.has(S, 'margin') ? Math.floor(qty / 3) : 0, before = hearts(npcId);
-  S.money += base + tip + bonus; S.served++;
+  const total = boost(base + tip + bonus, 'goldCarry');
+  S.money += total; S.today.gold += total; S.served++;
   S.friends[npcId] = (S.friends[npcId] || 0) + (fav && M.has(S, 'loyal') ? 2 : 1);
   M.gain(S, 'tindahan', (3 + qty + (fav ? 2 : 0)) * mult);
   M.gain(S, 'kapwa', ((fav ? 4 : 0) + (hearts(npcId) > before ? 10 : 0)) * mult);
   const xp = Math.round((2 + qty + (fav ? 2 : 0)) * mult), up = addXp(xp);
-  return { total: base + tip + bonus, tip, xp, up };
+  return { total, tip, xp, up };
+}
+export function buyPet(id) {
+  const p = PETS[id];
+  if (S.pets[id] || S.money < p.price) return false;
+  S.money -= p.price; S.pets[id] = true; save(); return true;
+}
+// End of day: each cat adds 5% of what you earned today.
+export function payPets() {
+  const n = Object.keys(S.pets).filter(k => S.pets[k]).length;
+  const gold = Math.round(S.today.gold * n * 5 / 100), xp = Math.round(S.today.xp * n * 5 / 100);
+  S.money += gold; S.xp += xp; S.today = { gold: 0, xp: 0 };
+  return gold || xp ? `Your cats brought luck: +₱${gold}, +${xp} XP` : null;
 }
 export function buyEquipment(id) {
   const e = EQUIPMENT[id];

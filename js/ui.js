@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HELPERS } from './katulong.js';
 import * as G from './state.js';
+import { PETS } from './pets.js';
 import { account } from './cloud.js';
 import { INGREDIENTS, RECIPES, EQUIPMENT, PAINTS, NEIGHBORS } from './data.js';
 import { STAGES, layoutFor } from './layout.js';
@@ -14,14 +15,14 @@ import { meView } from './me.js';
 import { journalView, pick } from './journal.js';
 import { has, news } from './mastery.js';
 import { CHAPTERS, nextChapter } from './story.js';
-import { preview } from './preview.js';
+import { preview, portrait } from './preview.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 export const breadIcon = id => icon(id);
 
 export function createUI(game) {
-  let page = 0, editing = false, calm = 0, view = null, arg = null, confirmReset = false;
+  let friendTab = 'neighbors', page = 0, editing = false, calm = 0, view = null, arg = null, confirmReset = false;
   const panel = $('book'), body = $('panel-body'), bubbles = new Map(), ovenTags = [0, 1].map(() => $('layer').appendChild(el('div', 'oventag')));
   const v = new THREE.Vector3();
   let cam = null, baked = null, riding = false, said = '';
@@ -61,7 +62,7 @@ export function createUI(game) {
     }).join('')).join('');
     const equip = Object.entries(EQUIPMENT).map(([id, e]) => `<div class="row">${icon(id)}<div class="grow"><b>${e.name}</b><div><small>${e.note}</small></div></div>${G.S.owned[id] ? '<span class="tag">Installed</span>' : buyButton('equip', id, e)}</div>`).join('');
     const active = Object.keys(BUFFS).filter(k => G.buff(k)).map(k => BUFFS[k].text(G.buff(k))).join(' · ');
-    return `<p class="sub">Active buffs: ${active || 'none yet'}</p>${home ? '<button class="btn big" data-do="arrange">Arrange furniture</button>' : ''}${rows}<h3>Equipment (fixed)</h3>${equip}`;
+    return `<p class="sub">Collection bonus: +${G.collectionBonus()}% gold and XP</p><p class="sub">Active buffs: ${active || 'none yet'}</p>${home ? '<button class="btn big" data-do="arrange">Arrange furniture</button>' : ''}${rows}<h3>Equipment (fixed)</h3>${equip}`;
   }
 
   const hearts = n => '♥'.repeat(n) + '<i>' + '♡'.repeat(5 - n) + '</i>';
@@ -95,11 +96,19 @@ export function createUI(game) {
       <div class="row">${breadIcon(c.recipe)}<div class="grow"><b>${c.qty} × ${RECIPES[c.recipe].name}</b><div><small>You have ${G.S.bread[c.recipe]}</small></div></div><b>₱${c.qty * RECIPES[c.recipe].price}+</b></div>
       <div class="actions"><button class="btn big" data-do="serve" ${G.S.bread[c.recipe] >= c.qty ? '' : 'disabled'}>${G.S.bread[c.recipe] >= c.qty ? 'Sell' : 'Not enough bread'}</button>
       <button class="btn ghost" data-do="decline">Sorry, wala pa</button></div>`],
-    friends: () => ['Kapitbahay (neighbors)', `<h3>Katulong (daily wage)</h3>${Object.entries(HELPERS).map(([id, h]) => `<div class="row"><div class="grow"><b>${h.name}</b> <small>${h.role}</small><div><small>${h.xp > 1 ? `+${(h.xp - 1) * 100}% XP from their work` : 'No XP bonus'} · ${h.extra ? `+${h.extra} bread per batch` : 'normal batch'} · acts every ${h.every}s</small></div></div>
-      <button class="btn" data-do="hire" data-id="${G.S.helper === id ? '' : id}" ${G.S.helper === id || G.S.money >= h.wage ? '' : 'disabled'}>${G.S.helper === id ? 'Send home' : `Hire ₱${h.wage}/day`}</button></div>`).join('')}<h3>Neighbors</h3><p class="sub">${G.S.served} sales so far. Every 3 visits earns a heart, and hearts mean bigger tips.</p>` + NEIGHBORS.map(n => {
+    friends: () => {
+      const tabs = `<div class="subtabs">${[['neighbors', 'Neighbors'], ['pets', 'Pets'], ['katulong', 'Katulong']].map(([id, t]) => `<button class="btn ${friendTab === id ? '' : 'ghost'}" data-do="ftab" data-id="${id}" aria-pressed="${friendTab === id}">${t}</button>`).join('')}</div>`;
+      const pages = {
+        neighbors: () => `<p class="sub">${G.S.served} sales so far. Every 3 visits earns a heart, and hearts mean bigger tips.</p>` + NEIGHBORS.map(n => {
       const met = G.S.friends[n.id];
       return `<div class="row ${met ? '' : 'locked'}"><span class="face" style="--s:#${n.look.skin.toString(16)};--h:#${n.look.hair.toString(16).padStart(6, '0')};--c:#${n.look.shirt.toString(16).padStart(6, '0')}"></span><div class="grow"><b>${n.name}</b><div><small>${n.role}${met ? ' · loves ' + RECIPES[n.likes].name : ''}</small></div></div><span class="hearts">${hearts(G.hearts(n.id))}</span></div>`;
-    }).join('')],
+    }).join(''),
+        pets: () => `<p class="sub">Each cat adds 5% of the day’s gold and XP when the day ends.</p>${Object.entries(PETS).map(([id, p]) => `<div class="row">${picture(id, p.name)}<div class="grow"><b>${p.name}</b> <small>${p.note}</small></div>${G.S.pets[id] ? '<span class="tag">Home</span>' : `<button class="btn" data-do="pet" data-id="${id}" ${G.S.money >= p.price ? '' : 'disabled'}>Adopt ₱${p.price}</button>`}</div>`).join('')}`,
+        katulong: () => `${Object.entries(HELPERS).map(([id, h]) => `<div class="row">${picture(id, h.name)}<div class="grow"><b>${h.name}</b> <small>${h.role}</small><div><small>${h.xp > 1 ? `+${(h.xp - 1) * 100}% XP from their work` : 'No XP bonus'} · ${h.extra ? `+${h.extra} bread per batch` : 'normal batch'} · acts every ${h.every}s</small></div></div>
+      <button class="btn" data-do="hire" data-id="${G.S.helper === id ? '' : id}" ${G.S.helper === id || G.S.money >= h.wage ? '' : 'disabled'}>${G.S.helper === id ? 'Send home' : `Hire ₱${h.wage}/day`}</button></div>`).join('')}`,
+      };
+      return [{ neighbors: 'Kapitbahay (neighbors)', pets: 'Pets', katulong: 'Katulong (daily wage)' }[friendTab], tabs + pages[friendTab]()];
+    },
 
     me: meView,
     skills: journalView,
@@ -119,6 +128,7 @@ export function createUI(game) {
     return [c.title, `${art}<p class="quote">${text}</p><button class="btn big" data-do="${more ? 'story' : 'start'}">${more ? 'Next' : id === 'intro' ? 'Unpack Lola’s box' : 'Continue'}</button>`];
   };
   const thumb = id => `<button class="thumb" data-do="peek" data-id="${id}" aria-label="Look closer at ${FURNITURE[id].name}"><img src="${preview(id)}" alt=""></button>`;
+  const picture = (id, name) => `<span class="thumb"><img src="${portrait(id)}" alt="${name}"></span>`;
   const line = list => list[Math.random() * list.length | 0];
   const shopRow = (id, vendor) => {
     const i = INGREDIENTS[id], have = G.S.pantry[id];
@@ -218,8 +228,10 @@ export function createUI(game) {
     if (act === 'decline') { const c = arg; close(); return game.decline(c); }
     if (act === 'look') { G.S.look[id] = +n; G.save(); sfx('pop'); }
     if (act === 'style') { G.S.look.style = id; G.save(); sfx('pop'); }
+    if (act === 'pet' && G.buyPet(id)) sfx('unlock');
     if (act === 'hire' && G.hire(id)) sfx('unlock');
     if (act === 'node') { pick(id); sfx('pop'); }
+    if (act === 'ftab') { friendTab = id; body.scrollTop = 0; sfx('click'); }
     if (act === 'set') { G.S.settings[id] = !G.S.settings[id]; G.save(); applyAudio(G.S.settings); sfx('click'); }
     if (act === 'reset') {
       if (!confirmReset) confirmReset = true;

@@ -127,3 +127,4 @@ em.great { color: #a86b00; } em.good { color: var(--green); } em.miss { color: v
 .path > div { position: relative; padding: 4px 0 4px 16px; }
 .path > div::before { content: ""; position: absolute; left: -8px; top: 9px; width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); }
 .path > .got::before { background: #e8a23c; }
+.subtabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }

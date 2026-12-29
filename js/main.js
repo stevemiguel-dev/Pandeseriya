@@ -1,14 +1,21 @@
 // Game loop: camera, movement, pathfinding, customers, day cycle.
 import * as THREE from 'three';
+import { has } from './mastery.js';
+import { HELPERS } from './katulong.js';
 import * as G from './state.js';
+import { startCloud } from './cloud.js';
 import { NEIGHBORS, RECIPES } from './data.js';
-import { buildWorld, DECOR_BLOCKERS } from './world.js';
+import { buildWorld } from './world.js';
+import { FURNITURE, rectOf } from './furniture.js';
+import { rectOf as homeRect } from './home.js';
+import { createDecorator } from './decorate.js';
 import { makeCharacter } from './characters.js';
 import { layoutFor, RETURN_AT } from './layout.js';
 import { createOutline } from './outline.js';
 import { createUI } from './ui.js';
 import { initAudio, sfx } from './audio.js';
 
+await startCloud();
 G.load();
 const canvas = document.getElementById('game');
 let renderer;
@@ -64,7 +71,7 @@ function blocked(x, z) {
   const hit = ([a, b, c, d]) => x > a - .22 && x < b + .22 && z > c - .22 && z < d + .22;
   if (layout.blockers.some(hit)) return true;
   if (G.S.stage < 2 || G.S.area !== 'home') return false;
-  return Object.entries(DECOR_BLOCKERS).some(([id, r]) => G.S.owned[id] && !G.S.hidden[id] && hit(r));
+  return G.S.furniture.some(i => i.placed && !FURNITURE[i.id].wall && !FURNITURE[i.id].flat && hit(rectOf(i)));
 }
 const cellOf = (x, z) => [Math.max(0, Math.min(NX - 1, Math.round((x - MINX) / CELL))), Math.max(0, Math.min(NZ - 1, Math.round((z - MINZ) / CELL)))];
 function findPath(from, to) {
@@ -91,8 +98,10 @@ function findPath(from, to) {
 // ---------- customers ----------
 const customers = [];
 let spawnIn = 2.5, lastId = null;
+const queueSpots = () => [...layout.queue, ...(layout.extraQueue || []).slice(0, G.buff('seats'))];
 function spawnCustomer(forceId) {
-  const slot = layout.queue.findIndex((_, i) => !customers.some(c => c.slot === i));
+  if (!G.hasItem('mesa')) return;
+  const slot = queueSpots().findIndex((_, i) => !customers.some(c => c.slot === i));
   if (slot < 0) return;
   const here = new Set(customers.map(c => c.npc.id));
   const pool = NEIGHBORS.filter(n => !here.has(n.id) && n.id !== lastId);
@@ -100,16 +109,16 @@ function spawnCustomer(forceId) {
   if (!npc) return;
   lastId = npc.id;
   const known = Object.keys(RECIPES).filter(G.unlocked);
-  const recipe = G.S.served > 0 && known.includes(npc.likes) && Math.random() < .55 ? npc.likes
+  const recipe = G.S.served > 0 && known.includes(npc.likes) && Math.random() < (has(G.S, 'request') ? .75 : .55) ? npc.likes
     : G.S.served === 0 ? 'pandesal' : known[Math.random() * known.length | 0];
   const max = recipe === 'ensaymada' ? 2 : recipe === 'pandesal' ? 5 : 3;
-  const qty = G.S.served === 0 ? 3 : 1 + (Math.random() * Math.min(max, G.batchOf(recipe) - 1) | 0);
+  const qty = G.S.served === 0 ? 3 : 1 + (Math.random() * Math.min(max + G.buff('capacity') + (has(G.S, 'favorite') ? 2 : 0), G.batchOf(recipe)) | 0);
   const mesh = makeCharacter(scene, npc.look);
   const side = Math.random() < .5 ? -1 : 1;
   mesh.position.set(side * 11, 0, 6.4);
-  const spot = layout.queue[slot];
+  const spot = queueSpots()[slot];
   customers.push({
-    npc, recipe, qty, slot, mesh, state: 'arriving', patience: 150 + (G.S.skills.pasensya ? 60 : 0),
+    npc, recipe, qty, slot, mesh, state: 'arriving', patience: (G.S.served < 2 ? 200 : 80) + (has(G.S, 'pasensya') ? 40 : 0) + (has(G.S, 'kilala') ? 20 : 0) + (has(G.S, 'mainit') ? 20 : 0) + G.buff('patience'),
     line: npc.hello[Math.random() * npc.hello.length | 0],
     path: [new THREE.Vector3(2.7, 0, 6.4), new THREE.Vector3(2.7, 0, 3.9), new THREE.Vector3(spot.x, 0, spot.z)],
   });
@@ -118,14 +127,14 @@ function leave(c, happy) {
   c.state = 'leaving'; c.happy = happy;
   c.path = [new THREE.Vector3(2.7, 0, 3.9), new THREE.Vector3(2.7, 0, 6.4), new THREE.Vector3(Math.random() < .5 ? -13 : 13, 0, 6.6)];
 }
-function serve(c) {
+function serve(c, mult) {
   if (c.state !== 'waiting') return;
-  const res = G.sell(c.npc.id, c.recipe, c.qty);
+  const res = G.sell(c.npc.id, c.recipe, c.qty, mult);
   if (!res) { sfx('no'); ui.toast(`You need ${c.qty} ${RECIPES[c.recipe].name}. Bake some first!`); return; }
   sfx('coin');
   ui.float(c.mesh.position, `+₱${res.total}${res.tip ? ' ♥' : ''}`);
   ui.toast(`${c.npc.name}: “${c.npc.thanks[Math.random() * c.npc.thanks.length | 0]}”`);
-  if (res.newRecipe) setTimeout(() => { sfx('unlock'); ui.toast(`New recipe unlocked: ${RECIPES[res.newRecipe].name}!`, true); }, 700);
+  ui.xp(res.xp, res.up);
   leave(c, true); ui.refresh();
 }
 function decline(c) { if (c.state === 'waiting') { sfx('click'); ui.toast(`${c.npc.name}: “Sige, balik na lang ako.”`); leave(c, false); ui.refresh(); } }
@@ -167,6 +176,7 @@ function use(id) {
     else ui.open('bake');
   } else if (id === 'pantry') ui.open('pantry');
   else if (id === 'catalog') ui.open('decor');
+  else if (id === 'bed') sleep();
   else if (id === 'sakay') travel('bayan');
   else if (id === 'uwi') travel('home');
   else if (id.startsWith('stall_')) ui.open('stall', id.slice(6));
@@ -185,13 +195,13 @@ function nearest() {
   }
   return best;
 }
-const interact = () => { const id = nearest(); if (id) { playerPath = []; pending = null; use(id); } };
+const interact = () => { if (decorator.active) return; const id = nearest(); if (id) { playerPath = []; pending = null; use(id); } };
 
 addEventListener('keydown', e => {
   if (e.target.closest?.('button, input') && (e.key === 'Enter' || e.key === ' ')) return;
   const k = e.key.toLowerCase();
   if (k === 'escape') return ui.close();
-  if (ui.modal) return;
+  if (ui.modal || decorator.active) return;
   if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); if (!e.repeat) interact(); return; }
   if (/^(arrow|[wasd]$)/.test(k)) { keys.add(k); e.preventDefault(); }
 });
@@ -204,7 +214,7 @@ const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), ground = new THREE
 const marker = new THREE.Mesh(new THREE.RingGeometry(.18, .27, 28), new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true }));
 marker.rotation.x = -Math.PI / 2; marker.visible = false; scene.add(marker);
 canvas.addEventListener('pointerdown', e => {
-  if (ui.modal) return;
+  if (ui.modal || decorator.active) return;
   ptr.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
   ray.setFromCamera(ptr, camera);
   for (const c of customers) if (c.state === 'waiting' && ray.intersectObject(c.mesh, true).length) return ui.open('serve', c);
@@ -233,6 +243,7 @@ function travel(to) {
 }
 const ui = createUI({
   customers, serve, decline, interact, goTo, travel,
+  arrange: uid => { if (G.S.area === 'home') decorator.start(uid); },
   changed: () => {
     world.applyState(G.S);
     dress();
@@ -245,6 +256,21 @@ const ui = createUI({
     playerPath = []; pending = null; spawnIn = 3;
     player.position.set(layout.start.x, 0, layout.start.z);
     resize();
+  },
+});
+
+// ---------- decorating ----------
+const decorator = createDecorator({
+  canvas, camera, scene, shop: world.furniture, home: world.home, sfx,
+  onChange: useGrid,
+  onStart() {
+    ui.close(); ui.editing(true); keys.clear(); playerPath = []; pending = null; arrivedFace = null; marker.visible = false;
+    customers.splice(0).forEach(c => scene.remove(c.mesh));
+  },
+  onStop() {
+    ui.editing(false); spawnIn = 3;
+    if (blocked(player.position.x, player.position.z)) player.position.set(layout.start.x, 0, layout.start.z);
+    ui.refresh();
   },
 });
 
@@ -313,17 +339,52 @@ dayBar.innerHTML = '<button class="btn">Next day ▶</button><button class="btn 
 dayBar.hidden = true;
 const [nextBtn, autoBtn] = dayBar.children;
 let nightFor = 0;
-function nextDay() { G.S.clock = 0; G.S.day++; G.save(); sfx('bell'); }
+function sleep() {
+  if (G.S.ovens.some(Boolean)) return ui.toast('Take your bread out before sleeping.');
+  customers.splice(0).forEach(c => scene.remove(c.mesh));
+  const veil = document.body.appendChild(document.createElement('div'));
+  veil.style.cssText = 'position:fixed;inset:0;z-index:20;background:#1d1b3a;color:#fff6d0;display:grid;place-items:center;font-size:2rem';
+  veil.textContent = 'Zzz… sleeping in the kubo';
+  setTimeout(() => { nextDay(); spawnIn = 3; veil.remove(); ui.toast('Magandang umaga!'); }, 1800);
+}
+function nextDay() { G.S.clock = 0; G.S.day++; const paid = G.payDay(); if (paid) ui.toast(paid, true); G.save(); sfx('bell'); }
 nextBtn.onclick = () => { nextDay(); nextBtn.blur(); };
 autoBtn.onclick = () => { G.S.settings.autoDay = !G.S.settings.autoDay; G.save(); autoBtn.blur(); };
 function endOfDay(dt) {
-  const over = G.S.area === 'home' && G.S.clock >= END && !ui.modal;
-  const show = over && !G.S.settings.autoDay;
+  const over = G.S.area === 'home' && G.S.clock >= END && !ui.modal && !decorator.active;
+  const show = over && !G.S.settings.autoDay && !(G.S.stage < 2 && G.hasItem('banig'));
   nightFor = over && G.S.settings.autoDay ? nightFor + dt : 0;
   if (nightFor > 3) { nightFor = 0; nextDay(); }
   dayBar.hidden = !show;
   dayBar.style.display = show ? 'flex' : 'none';
   autoBtn.textContent = `Auto: ${G.S.settings.autoDay ? 'On' : 'Off'}`;
+}
+
+// ---------- katulong ----------
+let helper = null, helperId = null, helperWait = 0;
+function katulong(dt) {
+  if (helperId !== G.S.helper) {
+    if (helper) scene.remove(helper);
+    helperId = G.S.helper;
+    helper = helperId ? makeCharacter(scene, HELPERS[helperId].look) : null;
+  }
+  if (!helper) return;
+  const home = G.S.area === 'home', at = layout.stations.counter;
+  helper.visible = home;
+  if (!home) return;
+  helper.position.set(at.x + 1.2, 0, at.z); helper.userData.animate(dt, false);
+  if (ui.modal || decorator.active || (helperWait += dt) < HELPERS[helperId].every) return;
+  helperWait = 0;
+  const done = G.S.ovens.findIndex(o => o && Date.now() >= o.end);
+  if (done >= 0 && G.collect(done)) { sfx('pop'); return ui.refresh(); }
+  const waiting = customers.filter(c => c.state === 'waiting').sort((a, b) => a.slot - b.slot);
+  const sale = waiting.find(c => G.S.bread[c.recipe] >= c.qty);
+  if (sale) return serve(sale, HELPERS[helperId].xp);
+  // Bake only what has run out and is not already in an oven.
+  const out = id => !G.S.bread[id] && !G.S.ovens.some(o => o?.recipe === id) && G.canBake(id);
+  const want = waiting.find(c => out(c.recipe))?.recipe
+    || (!Object.values(G.S.bread).some(Boolean) && !G.S.ovens.some(Boolean) && out('pandesal') ? 'pandesal' : null);
+  if (want && G.startBake(want, Date.now(), helperId)) { sfx('bake'); ui.toast(`${HELPERS[helperId].name} is baking ${RECIPES[want].name}.`); ui.refresh(); }
 }
 
 const draw = createOutline(renderer, scene, camera);
@@ -333,7 +394,7 @@ function frame(now) {
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; t += dt;
   // keyboard movement, relative to the screen
   let mx = 0, mz = 0;
-  if (!ui.modal) {
+  if (!ui.modal && !decorator.active) {
     const h = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
     const v = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
     mx = h * .75 - v * .66; mz = -h * .66 - v * .75;
@@ -354,9 +415,9 @@ function frame(now) {
   player.userData.animate(dt, moving);
   marker.material.opacity = .6 + Math.sin(t * 8) * .3;
 
-  spawnIn -= dt;
-  if (G.S.area === 'home' && G.S.clock < END && spawnIn <= 0 < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
-    spawnCustomer(); spawnIn = 7 + Math.random() * 9 - (G.S.stage >= 2 && G.S.owned.table ? 2 : 0);
+  if (!decorator.active) spawnIn -= dt;
+  if (!decorator.active && G.S.area === 'home' && G.S.clock < END && spawnIn <= 0 < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
+    spawnCustomer(); spawnIn = 6 + Math.random() * 7 - (G.S.stage >= 2 && G.S.owned.table ? 2 : 0) - (has(G.S, 'balik') ? 1.5 : 0);
   }
   for (let i = customers.length - 1; i >= 0; i--) {
     const c = customers[i], m = walk(c.mesh, c.path, 2.5, dt);
@@ -365,7 +426,7 @@ function frame(now) {
     if (c.state === 'waiting') {
       turn(c.mesh, Math.PI, dt);
       if (!ui.modal) c.patience -= dt;
-      if (c.patience <= 0) { ui.toast(`${c.npc.name}: “Balik ako mamaya, ha.”`); leave(c, false); ui.refresh(); }
+      if (c.patience <= 0) { if (!has(G.S, 'tampo')) G.S.friends[c.npc.id] = Math.max(0, (G.S.friends[c.npc.id] || 0) - 1); ui.toast(`${c.npc.name}: “Balik ako mamaya, ha.”`); leave(c, false); ui.refresh(); }
     }
     if (c.state === 'leaving' && !c.path.length) { scene.remove(c.mesh); customers.splice(i, 1); }
     if (c.state === 'leaving') c.slot = -1;
@@ -377,9 +438,10 @@ function frame(now) {
     wasBaking[i] = baking;
   });
 
-  const night = daylight(dt);
+  const night = daylight(decorator.active ? 0 : dt);
   world.update(t, dt, G.S, night, player.position);
   endOfDay(dt);
+  katulong(dt);
 
   // camera drifts gently toward the player (more on narrow screens)
   const narrow = innerWidth / innerHeight < .9;
@@ -389,7 +451,7 @@ function frame(now) {
   camera.updateMatrixWorld();
   sun.position.set(focus.x + 14, 28, focus.z + 18); sun.target.position.copy(focus);
 
-  ui.tick(camera, nearest(), dt);
+  ui.tick(camera, decorator.active ? null : nearest(), dt);
   slow += dt;
   if (slow > 2) { slow = 0; if (G.utang()) ui.toast('Aling Nena lent you some supplies. “Bayaran mo na lang ng pandesal!”', true); G.save(); }
   draw();
@@ -401,3 +463,4 @@ addEventListener('pagehide', G.save);
 window.pandeserya = { travel, G, customers, serve, goTo, spawnCustomer, player, ui };
 document.getElementById('loading')?.remove();
 if (!G.S.seenIntro) ui.open('intro');
+else if (G.S.stage < 2 && !G.S.kubo.some(i => i.placed)) decorator.start();

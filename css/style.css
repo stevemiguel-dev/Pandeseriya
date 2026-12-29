@@ -108,3 +108,22 @@ em.great { color: #a86b00; } em.good { color: var(--green); } em.miss { color: v
 .jeep i { position: absolute; bottom: -16px; left: 18px; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink); background: #d9d2c3; }
 .jeep i + i { left: auto; right: 18px; }
 @keyframes rumble { to { translate: 0 -5px; } }
+
+.scene { width: 100%; height: auto; border: 2px solid var(--ink); border-radius: 10px 14px 8px 12px; margin-top: 4px; }
+.steam { animation: steam 2s ease-in-out infinite alternate; }
+@keyframes steam { to { translate: 0 -6px; opacity: .4; } }
+.thumb { flex: none; padding: 0; border: 1.5px dashed #4b2e2266; border-radius: 10px; }
+.thumb img { display: block; width: 72px; height: 72px; }
+.big-preview { width: 100%; max-width: 320px; align-self: center; }
+.tray-item { display: flex; flex-direction: column; align-items: center; padding: 4px 10px; font-size: .95rem; }
+.tray-item img { width: 72px; height: 72px; }
+.board { position: relative; aspect-ratio: 320 / 262; width: 100%; max-width: 360px; align-self: center; }
+.board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.board line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 7; opacity: .35; }
+.board line.on { stroke: #e8a23c; stroke-width: 5; stroke-dasharray: none; opacity: 1; }
+.mnode { position: absolute; translate: -50% -50%; width: 78px; height: 62px; display: flex; flex-direction: column; justify-content: center; background: var(--kraft); border: 2px solid var(--ink); border-radius: var(--wob2); }
+.mnode.on { background: #fff1a8; box-shadow: 3px 4px 0 #4b2e2255; }
+.path { margin: 8px 0 0 7px; border-left: 2px dashed var(--ink); }
+.path > div { position: relative; padding: 4px 0 4px 16px; }
+.path > div::before { content: ""; position: absolute; left: -8px; top: 9px; width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.path > .got::before { background: #e8a23c; }

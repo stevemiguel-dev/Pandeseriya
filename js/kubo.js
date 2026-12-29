@@ -35,7 +35,7 @@ export function buildKubo(root, cooker, tag) {
   const sign = textPanel(k, 'PANDESAL PO', 1.5, .42, '#b58b5a', '#3d2618', -1.45, 1.9, -2.95); sign.rotation.z = -.05;
 
   // cooker: kaldero on three stones, later a lata oven
-  const stove = group(k, -2.2, 0, -2.45);
+  const stove = group(k);
   const fire = mat(0x3b2018, { emissive: 0xff6a12, emissiveIntensity: 0 });
   for (const [x, z] of [[-.3, .2], [.3, .2], [0, -.3]]) ball(stove, .2, 0x8d877d, x, .14, z, 1, .8, 1);
   for (let i = 0; i < 7; i++) ball(stove, .09, i % 2 ? fire : 0x2b2422, Math.sin(i * 2.4) * .2, .08, Math.cos(i * 2.4) * .18);
@@ -50,7 +50,7 @@ export function buildKubo(root, cooker, tag) {
   for (let i = 0; i < 9; i++) ball(k, .1, 0x26201e, -3.05 + (i % 3) * .14, .08 + (i > 5 ? .12 : 0), -1.7 + Math.floor(i / 3) * .12);
 
   // supplies: crates and a sack
-  const crates = group(k, 2.25, 0, -2.55);
+  const crates = group(k);
   box(crates, 1.3, .55, .6, 0xa87c4a, 0, .28, 0, .03); box(crates, .8, .45, .55, 0xbd8f56, -.2, .78, 0, .03);
   for (const y of [.18, .4]) box(crates, 1.34, .04, .62, 0x7b5631, 0, y, 0, .01);
   ball(crates, .28, 0xe9dcc0, .55, .83, 0, 1, 1.15, .85); ball(crates, .1, 0xcdbb95, .55, 1.17, 0);
@@ -65,7 +65,7 @@ export function buildKubo(root, cooker, tag) {
   tag(corner, 'catalog');
 
   // rickety table where neighbors buy
-  const table = group(k, 0, 0, 1.1);
+  const table = group(k);
   box(table, 1.9, .1, .75, 0xa87c4a, 0, .82, 0, .03).rotation.z = .012;
   for (const x of [-.8, .8]) for (const z of [-.27, .27]) cyl(table, .06, .07, .8, 0x7b5631, x, .4, z, 8).rotation.z = x * .06;
   box(table, .5, .04, .5, 0xd65b45, .5, .89, 0, .01);
@@ -77,10 +77,19 @@ export function buildKubo(root, cooker, tag) {
   // odds and ends
   cyl(k, .25, .2, .42, 0x4f8fc0, 2.9, .21, -.6); cyl(k, .22, .22, .02, 0xbfe6f2, 2.9, .41, -.6);
   const broom = group(k, -3.2, 0, 1.9); cyl(broom, .025, .025, 1.3, 0x8a6a38, 0, .8, 0, 6).rotation.z = .18; cone(broom, .2, .45, 0xc9a65a, .12, .22, 0, 8);
-  box(k, 1.6, .05, 1, 0x8fae6a, 2.2, .025, .5, .02); box(k, .5, .14, .7, 0xe7d9c4, 2.7, .1, .5, .06);
+  const banig = group(k); box(banig, 1.6, .05, 1, 0x8fae6a, 0, .025, 0, .02); box(banig, .5, .14, .7, 0xe7d9c4, .5, .1, 0, .06); tag(banig, 'bed');
+  const plant = group(k); cyl(plant, .24, .18, .4, 0xc8714f, 0, .2, 0); for (let i = 0; i < 5; i++) ball(plant, .2, i % 2 ? 0x4f9a50 : 0x6fb257, Math.sin(i * 1.3) * .14, .55 + (i % 3) * .13, Math.cos(i * 1.3) * .14);
+  const rug = group(k); box(rug, 2, .02, 1.5, 0xd9b36a, 0, .012, 0, .01); box(rug, 1.5, .025, 1, 0xc4523c, 0, .014, 0, .01);
+  const parts = { kaldero: stove, crates, mesa: table, banig, halaman: plant, rug };
+  for (const id in parts) parts[id].traverse(o => (o.userData.uid = id));
   cyl(k, .1, .13, .08, 0x6a6b72, -3.1, .95, -.8); box(k, .5, .06, .4, 0x8a5636, -3.3, .88, -.8);
   const flame = ball(k, .08, mat(0xffd27a, { emissive: 0xffa022, emissiveIntensity: 1 }), -3.1, 1.1, -.8, .8, 1.3, .8);
   const lamp = new THREE.PointLight(0xffb050, 2, 5); lamp.position.set(-2.9, 1.3, -.8); k.add(lamp);
 
-  return { group: k, cook, pot, lata, tray, update(t, night) { flame.scale.y = 1.2 + Math.sin(t * 9) * .2; lamp.intensity = .3 + night * 4; } };
+  const pose = (g, it) => { g.position.set(it.x, 0, it.z); g.rotation.y = it.r * Math.PI / 2; };
+  const layer = {
+    root: { children: Object.values(parts) }, pose, objects: new Map(Object.entries(parts).map(([id, g]) => [id, { g }])),
+    sync: items => items.forEach(it => { parts[it.id].visible = it.placed; pose(parts[it.id], it); }),
+  };
+  return { group: k, layer, cook, pot, lata, tray, update(t, night) { flame.scale.y = 1.2 + Math.sin(t * 9) * .2; lamp.intensity = .3 + night * 4; } };
 }

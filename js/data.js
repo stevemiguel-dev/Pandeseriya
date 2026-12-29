@@ -9,28 +9,19 @@ export const INGREDIENTS = {
 };
 
 export const RECIPES = {
-  pandesal: { name: 'Pandesal', needs: { flour: 1, yeast: 1, sugar: 1 }, batch: 6, time: 10, price: 5, unlock: 0, color: 0xd9a05b,
+  pandesal: { name: 'Pandesal', needs: { flour: 1, yeast: 1, sugar: 1 }, batch: 6, time: 10, price: 5, level: 1, color: 0xd9a05b,
     note: 'Soft, crumb-dusted, best dunked in kape.' },
-  pandecoco: { name: 'Pan de Coco', needs: { flour: 1, yeast: 1, sugar: 1, coconut: 1 }, batch: 5, time: 16, price: 10, unlock: 4, color: 0xc9853f,
+  pandecoco: { name: 'Pan de Coco', needs: { flour: 1, yeast: 1, sugar: 1, coconut: 1 }, batch: 5, time: 16, price: 10, level: 2, color: 0xc9853f,
     note: 'Round bread with a sweet bukayo heart.' },
-  spanish: { name: 'Spanish Bread', needs: { flour: 1, yeast: 1, butter: 1, sugar: 1 }, batch: 5, time: 20, price: 12, unlock: 10, stage: 2, color: 0xe0ac62,
+  spanish: { name: 'Spanish Bread', needs: { flour: 1, yeast: 1, butter: 1, sugar: 1 }, batch: 5, time: 20, price: 12, level: 3, stage: 2, color: 0xe0ac62,
     note: 'Rolled around buttery sugar filling.' },
-  ensaymada: { name: 'Ensaymada', needs: { flour: 1, yeast: 1, butter: 1, sugar: 1, cheese: 1 }, batch: 4, time: 28, price: 24, unlock: 22, stage: 2, color: 0xeec46f,
+  ensaymada: { name: 'Ensaymada', needs: { flour: 1, yeast: 1, butter: 1, sugar: 1, cheese: 1 }, batch: 4, time: 28, price: 24, level: 5, stage: 2, color: 0xeec46f,
     note: 'Coiled, buttered, showered in cheese.' },
 };
 
-export const DECOR = {
-  halaman:   { name: 'Potted Halaman',   icon: '🪴', price: 60,  note: 'Leafy friends by the door.' },
-  table:     { name: 'Kape Table Set',   icon: '🪑', price: 150, note: 'A table and two chairs for merienda.' },
-  bangko:    { name: 'Bamboo Bangko',    icon: '🎋', price: 110, note: 'A bench out front for kuwentuhan.' },
-  rug:       { name: 'Banig Mat',        icon: '🧶', price: 90,  note: 'Hand-woven, warm underfoot.' },
-  shelf:     { name: 'Jar Shelf',        icon: '🫙', price: 130, note: 'Garapon of biscocho and candies.' },
-  fan:       { name: 'Electric Fan',     icon: '🌀', price: 120, note: 'Sweet relief on hot afternoons.' },
-  banderitas:{ name: 'Banderitas',       icon: '🎏', price: 100, note: 'Every day feels like fiesta.' },
-  parol:     { name: 'Parol',            icon: '⭐', price: 180, note: 'A glowing star for the Pasko spirit.' },
-  radio:     { name: 'Old Radio',        icon: '📻', price: 140, note: 'Lola-approved.' },
-  muning:    { name: 'Muning the Cat',   icon: '🐈', price: 250, note: 'Adopts your sunniest corner.' },
-  oven2:     { name: 'Second Oven',      icon: '🔥', price: 350, note: 'Bake two batches at once.' },
+// Fixed bakery equipment (not movable). Furniture lives in furniture.js.
+export const EQUIPMENT = {
+  oven2: { name: 'Second Oven', icon: '🔥', price: 350, level: 3, note: 'Bake two batches at once.' },
 };
 
 export const PAINTS = {

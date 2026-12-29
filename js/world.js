@@ -7,10 +7,7 @@ import { PAINTS, RECIPES } from './data.js';
 import { buildKubo } from './kubo.js';
 import { buildBayan } from './bayan.js';
 import { makeJeepney } from './jeepney.js';
-
-export const DECOR_BLOCKERS = {
-  table: [2.9, 5.3, 2.3, 4.1], bangko: [-4.6, -2.2, 5.6, 6.3], halaman: [-6, -5.1, 3.8, 5],
-};
+import { createFurnitureLayer } from './furniture.js';
 
 export function buildWorld(scene) {
   const root = group(scene);
@@ -277,70 +274,7 @@ export function buildWorld(scene) {
   ball(dog, .08, 0x8a5a35, .42, .43, .02, .8, 1.3, .6); ball(dog, .05, 0x2a1b14, .6, .27, .15);
   animated.push(t => { dog.scale.y = 1 + Math.sin(t * 2) * .03; });
 
-  // ---------- purchasable decor ----------
-  const decor = {};
-  const make = id => (decor[id] = group(shop));
-  const pot = (p, x, z, s) => {
-    const g = group(p, x, 0, z); g.scale.setScalar(s);
-    cyl(g, .28, .2, .45, 0xc8714f, 0, .23, 0);
-    for (let i = 0; i < 7; i++) { const l = ball(g, .24, i % 2 ? 0x4f9a50 : 0x6fb257, Math.sin(i) * .2, .65 + (i % 3) * .17, Math.cos(i) * .2, .6, 1.2, .3); l.rotation.set(Math.cos(i) * .5, i, -Math.sin(i) * .5); }
-  };
-  const hp = make('halaman'); pot(hp, -5.5, 4.45, 1.15); pot(hp, 5.5, 4.5, .9); pot(hp, -5.55, -2.95, .85);
-  const ts = make('table');
-  cyl(ts, .65, .65, .1, 0xb57a48, 4.1, .8, 3.2); cyl(ts, .08, .25, .8, 0x7b4b2e, 4.1, .4, 3.2);
-  for (const s of [-1, 1]) {
-    const c = group(ts, 4.1 + s * .92, 0, 3.2, -s * Math.PI / 2);
-    box(c, .55, .1, .55, 0x5f8f6a, 0, .48, 0); box(c, .55, .6, .09, 0x5f8f6a, 0, .84, -.24);
-    for (const x of [-.2, .2]) for (const z of [-.2, .2]) box(c, .07, .48, .07, 0x8a5636, x, .24, z);
-  }
-  cyl(ts, .09, .07, .14, 0xfffaf0, 3.9, .92, 3.1); cyl(ts, .2, .2, .03, 0xfffaf0, 4.35, .87, 3.35); breadMesh(ts, 'pandesal', 4.35, .88, 3.35, .9);
-  const bk = make('bangko');
-  for (let i = 0; i < 4; i++) box(bk, 2.3, .09, .13, 0xc9a65a, -3.4, .5, 5.75 + i * .15);
-  for (const x of [-4.4, -2.4]) for (const z of [5.78, 6.17]) cyl(bk, .06, .06, .5, 0xa8873f, x, .25, z, 8);
-  const rug = make('rug');
-  cyl(rug, 1.35, 1.35, .03, 0xd9b36a, 2.6, .015, 2.9, 40).scale.z = .75;
-  cyl(rug, 1, 1, .035, 0xc4523c, 2.6, .018, 2.9, 40).scale.z = .75;
-  cyl(rug, .7, .7, .04, 0xe9cc85, 2.6, .022, 2.9, 40).scale.z = .75;
-  const sh = make('shelf');
-  box(sh, .5, .09, 1.8, 0x8a5636, -5.8, 1.6, -3.2);
-  [0xd9a05b, 0xe8584e, 0x8fcf7a, 0xf2c14e].forEach((c, i) => { cyl(sh, .17, .17, .36, mat(c, { transparent: true, opacity: .85, roughness: .25 }), -5.8, 1.83, -3.85 + i * .44); cyl(sh, .18, .18, .07, 0xc4523c, -5.8, 2.05, -3.85 + i * .44); });
-  const fan = make('fan');
-  const fg = group(fan, 5.35, 0, .2, -Math.PI / 2.6);
-  cyl(fg, .32, .36, .1, 0x5b8fb0, 0, .05, 0); cyl(fg, .05, .05, 1.2, 0xd9d2c3, 0, .65, 0); ball(fg, .15, 0x5b8fb0, 0, 1.3, -.08);
-  const blades = group(fg, 0, 1.3, .1);
-  for (let i = 0; i < 3; i++) { const a = group(blades); a.rotation.z = i * 2.094; ball(a, .16, 0xa9d3d6, 0, .2, 0, .85, 1.35, .12); }
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(.44, .025, 6, 28), mat(0xd9d2c3)); guard.position.set(0, 1.3, .12); fg.add(guard);
-  animated.push((t, dt) => { blades.rotation.z += dt * 14; });
-  const bd = make('banderitas');
-  const flags = [];
-  for (let i = 0; i < 26; i++) {
-    const x = -5.7 + i * .46, sag = Math.sin((i % 13) / 12 * Math.PI) * .25;
-    const f = cone(bd, .16, .34, [0xe8584e, 0xf2c14e, 0x4f8fc0, 0x6fae62, 0xf08ab0][i % 5], x, 3.22 - sag, -4.7, 3);
-    f.rotation.x = Math.PI; f.scale.z = .15; flags.push(f);
-  }
-  animated.push(t => flags.forEach((f, i) => { f.rotation.z = Math.sin(t * 3 + i * .7) * .14; }));
-  const pr = make('parol');
-  const parolMat = mat(0xffd23f, { emissive: 0xffa022, emissiveIntensity: .6 });
-  const star = new THREE.Shape();
-  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .24 : .58; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-  const lantern = group(pr, 5, 2.65, -4.6);
-  lantern.add(new THREE.Mesh(new THREE.ExtrudeGeometry(star, { depth: .1, bevelEnabled: true, bevelSize: .04, bevelThickness: .04 }), parolMat));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.65, .04, 8, 36), mat(0xe8584e)); ring.position.z = .05; lantern.add(ring);
-  for (const x of [-.3, .3]) box(lantern, .09, .55, .03, 0xe8584e, x, -.85, 0, .01);
-  const pl = new THREE.PointLight(0xffb640, 4, 6); pl.position.z = .5; lantern.add(pl);
-  animated.push(t => { lantern.rotation.z = Math.sin(t * 1.4) * .07; });
-  const rd = make('radio');
-  box(rd, .5, .06, .9, 0x8a5636, -5.8, 2.0, 1.2);
-  box(rd, .35, .42, .7, 0xa45f3c, -5.8, 2.25, 1.2); ball(rd, .14, 0x3f322a, -5.62, 2.25, 1.05, .3, 1, 1); ball(rd, .05, 0xf2c14e, -5.62, 2.3, 1.43);
-  cyl(rd, .012, .012, .55, 0xd9d2c3, -5.8, 2.7, 1.45, 5).rotation.x = .5;
-  const cat = make('muning');
-  const cg = group(cat, -4.4, 0, 3.6, .7);
-  ball(cg, .27, 0xf2a24e, 0, .25, 0, 1, .95, 1.2); ball(cg, .21, 0xf6b060, 0, .55, .2);
-  for (const x of [-.12, .12]) { cone(cg, .08, .16, 0xf2a24e, x, .77, .19, 4); ball(cg, .028, 0x2a1b14, x * .7, .58, .4); }
-  ball(cg, .03, 0xf08a80, 0, .51, .41); ball(cg, .12, 0xfff1d6, 0, .24, .24);
-  const tail = group(cg, 0, .15, -.3); for (let i = 0; i < 5; i++) ball(tail, .075, 0xf2a24e, i * .09, i * i * .012, -i * .03);
-  animated.push(t => { tail.rotation.y = Math.sin(t * 2.3) * .5; });
-  decor.oven2 = ovens[1].g;
+  const furniture = createFurnitureLayer(shop);
 
   const kubo = buildKubo(root, cooker, tag);
 
@@ -353,17 +287,18 @@ export function buildWorld(scene) {
   function applyState(S) {
     shop.visible = S.stage >= 2; kubo.group.visible = S.stage < 2;
     kubo.pot.visible = S.stage === 0; kubo.lata.visible = S.stage === 1;
-    for (const id in decor) decor[id].visible = !!S.owned[id] && !S.hidden[id];
-    decor.oven2.visible = !!S.owned.oven2;
+    furniture.sync(S.furniture); kubo.layer.sync(S.kubo);
+    ovens[1].g.visible = !!S.owned.oven2;
     oven2Slot.visible = !S.owned.oven2;
     wallMat.color.setHex(PAINTS[S.paint].hex);
   }
 
   return {
-    pickables, ovens, applyState, showStock, decor,
+    pickables, ovens, applyState, showStock, furniture, home: kubo.layer,
     update(t, dt, S, night, player) {
       if (S.area === 'bayan') return bayan.update(t, dt, night, player);
       animated.forEach(f => f(t, dt));
+      furniture.update(t, dt);
       const d = new Date();
       hourHand.rotation.z = -((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2;
       minHand.rotation.z = -d.getMinutes() / 60 * Math.PI * 2;

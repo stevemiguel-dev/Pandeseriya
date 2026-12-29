@@ -1,9 +1,9 @@
 // Where things are, per home. STAGES: 0 kaldero, 1 lata oven, 2 panaderya.
 export const STAGES = [
   { name: 'Lumang Kubo', tool: 'Kaldero sa uling' },
-  { name: 'Lumang Kubo', tool: 'Lata oven', cost: 120, level: 2,
+  { name: 'Lumang Kubo', tool: 'Lata oven', cost: 200, level: 2,
     pitch: 'A biscuit tin turned oven. Bigger, faster batches than the kaldero.' },
-  { name: 'Panaderya', tool: 'Brick pugon', cost: 500, level: 3,
+  { name: 'Panaderya', tool: 'Brick pugon', cost: 1000, level: 4,
     pitch: 'Move into a real shop: a brick pugon, Spanish bread, ensaymada and decorations.' },
 ];
 
@@ -61,6 +61,8 @@ const SHOP = {
     PARKED,
   ],
   queue: [{ x: .1, z: 2.15 }, { x: -1.3, z: 2.35 }, { x: 1.3, z: 2.55 }],
+  // Spots opened up by dining sets.
+  extraQueue: [{ x: -2.6, z: 2.5 }, { x: -3.9, z: 2.5 }],
   ovenTags: [{ x: -4.6, z: -4.3, y: 2.45 }, { x: -2.6, z: -4.3, y: 2.45 }],
   start: { x: .1, z: -1.4 },
 };

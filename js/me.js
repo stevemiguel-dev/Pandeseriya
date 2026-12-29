@@ -1,4 +1,4 @@
-// Character looks and the baker's skill tree. Add colors, styles or skills here.
+// Character looks. Add colors or styles here.
 import * as G from './state.js';
 
 export const LOOKS = {
@@ -10,25 +10,6 @@ export const LOOKS = {
 };
 const STYLES = { baker: 'Toque', short: 'Short', bun: 'Bun', pony: 'Ponytail', long: 'Long', cap: 'Cap' };
 
-// Each branch is learned top to bottom. One point per baker level.
-export const SKILLS = {
-  'Masa (kneading)': {
-    steady: { name: 'Steady Hands', note: 'Skill check needle moves slower.' },
-    wide: { name: 'Malambot na Masa', note: 'Bigger sweet spot on the dial.' },
-    aral: { name: 'Lola’s Lessons', note: '+25% XP from baking.' },
-  },
-  'Pugon (baking)': {
-    uling: { name: 'Good Uling', note: 'Bread bakes 10% faster.' },
-    dagdag: { name: 'Dagdag', note: '+1 bread in every batch.' },
-    bilis: { name: 'Master Panadero', note: 'Another 15% faster.' },
-  },
-  'Tindahan (selling)': {
-    ngiti: { name: 'Sweet Ngiti', note: '+10% tips.' },
-    pasensya: { name: 'Kwentuhan', note: 'Neighbors wait 60s longer.' },
-    tawad: { name: 'Tawad', note: 'Ingredients cost ₱1 less.' },
-  },
-};
-
 const css = n => '#' + n.toString(16).padStart(6, '0');
 
 export const meView = () => ['Ikaw (you)', Object.entries(LOOKS).map(([part, { name, colors }]) =>
@@ -37,13 +18,3 @@ export const meView = () => ['Ikaw (you)', Object.entries(LOOKS).map(([part, { n
   `<h3>Hairstyle</h3><div class="actions">${Object.entries(STYLES).map(([id, t]) =>
     `<button class="btn ${G.S.look.style === id ? '' : 'ghost'}" data-do="style" data-id="${id}" aria-pressed="${G.S.look.style === id}">${t}</button>`).join('')}</div>`];
 
-export const skillsView = () => ['Skill tree', `<p class="sub">Points to spend: <b>${G.points()}</b>. You get 1 per baker level.</p>` +
-  Object.entries(SKILLS).map(([branch, nodes]) => {
-    let open = true;
-    return `<h3>${branch}</h3>` + Object.entries(nodes).map(([id, s]) => {
-      const got = !!G.S.skills[id], ready = open;
-      open = got;
-      return `<div class="row ${got || ready ? '' : 'locked'}"><div class="grow"><b>${s.name}</b><div><small>${s.note}</small></div></div>
-        ${got ? '<span class="tag">Learned</span>' : `<button class="btn" data-do="learn" data-id="${id}" ${ready && G.points() > 0 ? '' : 'disabled'}>Learn</button>`}</div>`;
-    }).join('');
-  }).join('')];

@@ -64,6 +64,7 @@ export function buildBayan(scene, tag) {
   makeJeepney(stop, 0x3f86b8, 'KALYE');
   tag(stop, 'uwi');
   const post = group(g, 2.4, 0, 8.8); cyl(post, .05, .05, 1.8, 0x6b5a48, 0, .9, 0, 8); textPanel(post, 'SAKAYAN', 1.1, .32, '#fff1a8', '#4b2e22', 0, 1.8, .06);
+  tag(post, 'uwi');
 
   // shophouses, trees, lamps and bunting
   [[-13, -10, 0xf3b6a0], [-8, -10.5, 0xa9d3c2], [-3, -10, 0xf6d98b], [2, -10.5, 0xc7b8e0], [7, -10, 0xe9c4d0], [12, -10.5, 0xa9d3c2]].forEach(([x, z, c], i) => {
@@ -87,6 +88,7 @@ export function buildBayan(scene, tag) {
   // a jeepney circling the monument; it waits if you're in the way
   const ride = makeJeepney(g, 0xd8503c, 'MONUMENTO');
   ride.scale.setScalar(.8);
+  tag(ride, 'uwi'); // tapping the circling jeepney also takes you home
   let angle = 0;
   return {
     update(t, dt, night, player) {

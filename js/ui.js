@@ -87,7 +87,7 @@ export function createUI(game) {
       <p class="sub">Suki: ${(G.S.suki[v] || 0) % 5}/5 purchases to a free extra</p>`],
     talk: id => [TOWNSFOLK[id].name, `<p class="sub">${TOWNSFOLK[id].role}</p><p class="quote">“${said}”</p><button class="btn big" data-do="chat">Kwentuhan pa</button>`],
     pantry: () => G.S.area === 'bayan' ? ['Buy', '<p class="quote">You’re in town! Walk up to a stall in the palengke.</p>'] : ['Delivery to your door', `<p class="sub">The palengke in the bayan is cheaper.</p>` + Object.keys(INGREDIENTS).map(id => shopRow(id)).join('')],
-    stock: () => ['Inventory', `${(l => `<div class="levelline">Baker level ${l.lv}<div class="bar"><u style="width:${l.into / l.need * 100}%"></u></div><small>${l.into}/${l.need}</small></div>`)(G.level())}<h3>Fresh bread</h3><div class="grid">${Object.entries(RECIPES).map(([id, r]) => `<div class="card">${breadIcon(id)}<b>${G.S.bread[id]}</b><small>${r.name}</small></div>`).join('')}</div>
+    stock: () => ['Inventory', `${(l => `<div class="levelline">Baker level ${l.lv}<div class="bar"><u style="width:${l.into / l.need * 100}%"></u></div><small>${l.into}/${l.need}</small></div>`)(G.level())}<h3>Fresh bread (${G.stockCount()}/${G.stockCap()})</h3><div class="grid">${Object.entries(RECIPES).map(([id, r]) => `<div class="card">${breadIcon(id)}<b>${G.S.bread[id]}</b><small>${r.name}</small></div>`).join('')}</div>
       <h3>Ingredients</h3><div class="grid">${Object.entries(INGREDIENTS).map(([id, i]) => `<div class="card">${icon(id)}<b>${G.S.pantry[id]}</b><small>${i.name}</small></div>`).join('')}</div>`],
     decor: () => G.S.stage < 2 ? upgradeView() : ['Furniture shop', shopView() +
       `<h3>Wall paint</h3><div class="grid">${Object.entries(PAINTS).map(([id, p]) => `<button class="card paint ${G.S.paint === id ? 'on' : ''}" data-do="paint" data-id="${id}" ${G.S.paints[id] || G.S.money >= p.price ? '' : 'disabled'}><span class="swatch" style="background:#${p.hex.toString(16).padStart(6, '0')}"></span><small>${p.name}</small><b>${G.S.paint === id ? 'On wall' : G.S.paints[id] ? 'Use' : '₱' + p.price}</b></button>`).join('')}</div>`],
@@ -177,7 +177,7 @@ export function createUI(game) {
     $('money').innerHTML = `${icon('coin')}<span>${G.S.money}</span>`;
     const have = Object.keys(RECIPES).filter(id => G.S.bread[id] > 0);
     $('stock').hidden = !have.length;
-    $('stock').innerHTML = have.map(id => `<span title="${RECIPES[id].name}">${icon(id)}${G.S.bread[id]}</span>`).join('');
+    $('stock').innerHTML = have.map(id => `<span title="${RECIPES[id].name}">${icon(id)}${G.S.bread[id]}</span>`).join('') + `<span title="Bread stock">${G.stockCount()}/${G.stockCap()}</span>`;
     const lv = G.level(), next = Object.values(RECIPES).find(r => lv.lv < r.level && (r.stage || 0) <= G.S.stage);
     const up = G.S.stage < 2 && STAGES[G.S.stage + 1];
     const oven = G.S.ovens.find(Boolean), waiting = game.customers.find(c => c.state === 'waiting');
@@ -354,7 +354,7 @@ export function createUI(game) {
   });
   hud();
   return {
-    ride, get riding() { return riding; },
+    ride, get riding() { return riding; }, get challenge() { return orderGame.active; },
     xp(n, up) { toast(`+${n} XP`); levelUp(up); hud(); },
     editing(on) { editing = on; for (const id of ['book-btn', 'goal']) $(id).style.visibility = on ? 'hidden' : ''; if (on) $('act').hidden = true; },
     open, close, refresh, tick, toast, float,

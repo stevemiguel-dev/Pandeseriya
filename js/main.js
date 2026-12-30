@@ -188,8 +188,9 @@ function use(id) {
   const st = layout.stations[id];
   arrivedFace = st.face;
   if (id.startsWith('oven')) {
-    const i = +id[4], got = G.collect(i);
-    if (got) { sfx('pop'); ui.float(player.position, `+${G.batchOf(got)} ${RECIPES[got].name}`); ui.refresh(); }
+    const i = +id[4], o = G.S.ovens[i], before = G.stockCount(), got = G.collect(i);
+    if (got) { sfx('pop'); ui.float(player.position, `+${G.stockCount() - before} ${RECIPES[got].name}`); ui.refresh(); }
+    else if (o && Date.now() >= o.end) { sfx('no'); ui.toast(`Bread stock is full (${G.stockCap()}). Sell some or get an Estante ng Tinapay.`); }
     else ui.open('bake');
   } else if (id === 'pantry') ui.open('pantry');
   else if (id === 'catalog') ui.open('decor');
@@ -390,13 +391,14 @@ function katulong(dt) {
   helper.visible = home;
   if (!home) return;
   helper.position.set(at.x + 1.2, 0, at.z); helper.userData.animate(dt, false);
-  if (ui.modal || decorator.active || (helperWait += dt) < HELPERS[helperId].every) return;
+  if (ui.challenge || ui.riding || decorator.active || (helperWait += dt) < HELPERS[helperId].every) return;
   helperWait = 0;
   const done = G.S.ovens.findIndex(o => o && Date.now() >= o.end);
-  if (done >= 0 && G.collect(done)) { sfx('pop'); return ui.refresh(); }
+  if (!ui.modal && done >= 0 && G.collect(done)) { sfx('pop'); return ui.refresh(); }
   const waiting = customers.filter(c => c.state === 'waiting').sort((a, b) => a.slot - b.slot);
   const sale = waiting.find(c => !c.bratty && G.S.bread[c.recipe] >= c.qty);
   if (sale) return serve(sale, HELPERS[helperId].xp);
+  if (ui.modal) return; // while you're busy they only sell, so your ovens stay yours
   // Bake only what has run out and is not already in an oven.
   const out = id => !G.S.bread[id] && !G.S.ovens.some(o => o?.recipe === id) && G.canBake(id);
   const want = waiting.find(c => !c.bratty && out(c.recipe))?.recipe

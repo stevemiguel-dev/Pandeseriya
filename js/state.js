@@ -138,10 +138,19 @@ export function startBake(id, now = Date.now(), by = null) {
   S.ovens[i] = { recipe: id, start: now, end: now + timeOf(id) * 1000, masa: 4, by };
   save(); return true;
 }
+// Bread stock limit. Each placed estante adds room.
+export const BASE_STOCK = 20;
+export const stockCap = () => BASE_STOCK + buff('storage');
+export const stockCount = () => Object.values(S.bread).reduce((a, b) => a + b, 0);
 export function collect(i, now = Date.now()) {
   const o = S.ovens[i];
   if (!o || now < o.end) return null;
-  S.bread[o.recipe] += Math.max(1, batchOf(o.recipe) - (o.lost || 0)) + (HELPERS[o.by]?.extra || 0) + (o.perfect && M.has(S, 'panadero') ? 1 : 0);
+  const made = o.left ?? Math.max(1, batchOf(o.recipe) - (o.lost || 0)) + (HELPERS[o.by]?.extra || 0) + (o.perfect && M.has(S, 'panadero') ? 1 : 0);
+  const take = Math.min(made, stockCap() - stockCount());
+  if (take <= 0) return null;
+  S.bread[o.recipe] += take;
+  // What does not fit waits in the oven; XP comes when the last of it is out.
+  if (take < made) { o.left = made - take; save(); return o.recipe; }
   const t = M.daily(S), mult = HELPERS[o.by]?.xp || 1;
   M.gain(S, 'masa', (o.masa ?? 4) * mult);
   M.gain(S, 'pugon', (4 + RECIPES[o.recipe].level * 2 + (t.baked[o.recipe] ? 0 : 4)) * mult);

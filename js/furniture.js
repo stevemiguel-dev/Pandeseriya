@@ -9,6 +9,7 @@ export const CATEGORIES = { functional: 'Functional (gives buffs)', decor: 'Deco
 // Buffs count placed furniture only, and are capped so more is not always better.
 export const BUFFS = {
   capacity: { per: 1, max: 2, text: n => `customers buy up to +${n} bread` },
+  storage: { per: 30, max: 60, text: n => `+${n} bread stock` },
   seats: { per: 1, max: 2, text: n => `+${n} customer spot(s)` },
   patience: { per: 20, max: 40, text: n => `+${n}s patience` },
 };
@@ -37,6 +38,13 @@ export const FURNITURE = {
   cabinet: { name: 'Display Cabinet', icon: '🗄️', cat: 'functional', price: 280, level: 2, w: 1.4, d: .6, buff: 'capacity',
     build(g) { box(g, 1.4, .5, .6, 0x8a5636, 0, .25, 0); box(g, 1.3, .7, .5, mat(0xcfe8ef, { transparent: true, opacity: .4 }), 0, .85, 0); box(g, 1.4, .1, .6, 0x8a5636, 0, 1.25, 0);
       for (const x of [-.4, 0, .4]) breadMesh(g, 'pandesal', x, .5, 0, 1); } },
+  estante: { name: 'Estante ng Tinapay', icon: '🥖', cat: 'functional', price: 400, level: 2, w: 1.8, d: .8, buff: 'storage',
+    build(g) { const wood = 0x8a5636, light = 0xb57a48, glass = mat(0xcfe8ef, { transparent: true, opacity: .2, depthWrite: false });
+      box(g, 1.8, .55, .8, wood, 0, .275, 0); for (let i = 0; i < 4; i++) box(g, .34, .36, .03, light, -.6 + i * .4, .29, .41);
+      box(g, 1.7, .9, .72, glass, 0, 1, 0); box(g, 1.8, .08, .8, wood, 0, 1.49, 0);
+      for (const x of [-.87, .87]) for (const z of [-.37, .37]) box(g, .05, .9, .05, wood, x, 1, z);
+      for (const y of [.86, 1.16]) box(g, 1.68, .03, .68, light, 0, y, 0);
+      group(g).name = 'stock'; } },
   table: { name: 'Kape Dining Set', icon: '🪑', cat: 'functional', price: 150, level: 1, w: 2.4, d: 1.4, buff: 'seats',
     build(g) { cyl(g, .65, .65, .1, 0xb57a48, 0, .8, 0); cyl(g, .08, .25, .8, 0x7b4b2e, 0, .4, 0); chair(g, -.92, Math.PI / 2); chair(g, .92, -Math.PI / 2);
       cyl(g, .09, .07, .14, 0xfffaf0, -.2, .92, -.1); breadMesh(g, 'pandesal', .25, .86, .15, .9); } },
@@ -79,7 +87,7 @@ export const WALL = { back: -4.98, left: -5.98 };
 // Wall space already taken: [wall (0 back, 1 left), from, to, y0, y1]
 const WALL_FIXED = [
   [0, -5.6, -1.6, 0, 2.42], [0, .9, 2.6, 1.4, 2.8], [0, 2.75, 5.9, 0, 2.4], [0, 3, 3.8, 2.35, 3.15],
-  [1, 1.9, 3.9, 1.6, 3.05], [1, -2, 1, 2.35, 3.05], [1, -2.4, 1.4, 0, 1.85],
+  [1, 1.9, 3.9, 1.6, 3.05], [1, -2, 1, 2.35, 3.05],
 ];
 export const quarter = r => ((r % 4) + 4) % 4;
 export function rectOf(it) {

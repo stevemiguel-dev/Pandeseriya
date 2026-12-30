@@ -7,6 +7,7 @@ import { PAINTS, RECIPES } from './data.js';
 import { buildKubo } from './kubo.js';
 import { buildBayan } from './bayan.js';
 import { makeJeepney } from './jeepney.js';
+import { passBy } from './audio.js';
 import { createFurnitureLayer } from './furniture.js';
 
 export function buildWorld(scene) {
@@ -18,8 +19,8 @@ export function buildWorld(scene) {
 
   // ---------- ground & street ----------
   box(root, 116, .4, 116, 0x9cc46c, 0, -.3, 0, 0);
-  box(root, 116, .06, 3.4, 0x8d8780, 0, -.09, 8.6, 0);
-  for (let x = -56; x < 57; x += 2.4) box(root, 1.1, .02, .14, 0xf2e3a6, x, -.05, 8.6, 0);
+  box(root, 116, .06, 4.8, 0x8d8780, 0, -.09, 9.3, 0);
+  for (let x = -56; x < 57; x += 2.4) box(root, 1.1, .02, .14, 0xf2e3a6, x, -.05, 9.3, 0);
   box(root, 116, .1, 1.7, 0xd8c6a5, 0, -.07, 6, .03);
   box(root, 4.6, .1, 2.2, 0xd8c6a5, 9.2, -.071, 5.05, .03); // jeepney parking
   // floor: warm tiles
@@ -138,27 +139,28 @@ export function buildWorld(scene) {
   const display = group(counter);
   tag(counter, 'counter');
 
-  // ---------- bread shelf on left wall ----------
-  const rack = group(shop, -5.6, 0, -.5);
-  for (const y of [.55, 1.15, 1.75]) box(rack, .75, .09, 3.6, 0xb57a48, 0, y, 0);
-  for (const z of [-1.8, 1.8]) box(rack, .75, 1.85, .11, 0x8a5636, 0, .92, z);
-  const rackBread = group(rack);
-  tag(rack, 'counter');
-
   let lastStock = '';
   function showStock(bread) {
-    const key = JSON.stringify(bread);
+    const cases = [...furniture.objects.values()].map(o => o.g.getObjectByName('stock')).filter(Boolean);
+    const key = JSON.stringify(bread) + cases.map(c => c.uuid);
     if (key === lastStock) return;
-    lastStock = key; display.clear(); rackBread.clear(); kubo.tray.clear();
+    lastStock = key; display.clear(); kubo.tray.clear();
     let k = 0;
     for (const id of Object.keys(RECIPES)) for (let n = 0; n < Math.min(bread[id], 6) && k < 10; n++, k++)
       breadMesh(kubo.tray, id, (k % 4) * .17 - .26, Math.floor(k / 8) * .1, Math.floor((k % 8) / 4) * .2 - .1, .75);
+    // Display cases are filled first (30 each); the rest stays on the counter and shelf.
+    cases.forEach(c => c.clear());
+    const left = { ...bread };
+    let used = 0;
+    for (const id of Object.keys(RECIPES)) for (; left[id] > 0 && used < cases.length * 30; left[id]--, used++) {
+      const c = cases[Math.floor(used / 30)], n = used % 30;
+      breadMesh(c, id, -.64 + (n % 5) * .32, [.57, .9, 1.2][Math.floor(n / 10)], Math.floor(n / 5) % 2 ? .16 : -.16, .85);
+    }
+    cases.forEach(c => c.traverse(m => (m.userData.uid = c.parent.children[0].userData.uid)));
     const slots = [-1.85, -.75, .95, 2.05];
     Object.keys(RECIPES).forEach((id, i) => {
-      for (let n = 0; n < Math.min(bread[id], 9); n++)
+      for (let n = 0; n < Math.min(left[id], 9); n++)
         breadMesh(display, id, slots[i] - .28 + (n % 3) * .28, 1.14, -.2 + Math.floor(n / 3) * .2, .9);
-      for (let n = 0; n < Math.min(Math.max(bread[id] - 9, 0), 10); n++)
-        breadMesh(rackBread, id, (n % 2) * .25 - .12, [.6, 1.2, 1.8][i % 3] , -1.5 + i * .25 + Math.floor(n / 2) * .55, 1);
     });
   }
 
@@ -231,19 +233,19 @@ export function buildWorld(scene) {
     for (const dx of [-.15, .15]) ball(crown, .17, 0x8a6a35, dx, -.18, .1);
     animated.push(t => { crown.rotation.z = Math.sin(t * .9 + x) * .045; });
   };
-  palm(-8.6, 3.5); palm(-7.8, -6.8, 4.2); palm(7.4, -7, 4); palm(12.5, 2, 3.2); palm(-13, 11.5); palm(10, 12);
+  palm(-8.6, 3.5); palm(-7.8, -6.8, 4.2); palm(7.4, -7, 4); palm(12.5, 2, 3.2); palm(-13, 12.3); palm(10, 12);
   const bush = (x, z, s = 1, flower) => {
     const g = group(root, x, 0, z); g.scale.setScalar(s);
     ball(g, .45, 0x5c9e4c, 0, .3, 0); ball(g, .34, 0x6fb257, .35, .22, .15); ball(g, .3, 0x4f8f45, -.34, .2, .1);
     if (flower) for (let i = 0; i < 12; i++) ball(g, .07, flower, Math.sin(i * 2.4) * .42, .4 + (i % 4) * .1, Math.cos(i * 2.4) * .36);
   };
   bush(6.8, 4.6, 1, 0xe64d8a); bush(7, 3.2, .8); bush(-7, 4.5, 1.1, 0xe64d8a); bush(7.2, -1.2, 1, 0xf2784b);
-  bush(12, -5.5, 1, 0xf4d03f); bush(-7.2, 1, .9); bush(-7.2, -2.5, 1, 0xffffff); bush(-5, 11.3, 1.2); bush(3, 11.6, 1, 0xf2784b); bush(12.3, 3.9, .7, 0xffffff);
+  bush(12, -5.5, 1, 0xf4d03f); bush(-7.2, 1, .9); bush(-7.2, -2.5, 1, 0xffffff); bush(-6.8, 12.4, 1.2); bush(3, 12.4, 1, 0xf2784b); bush(12.3, 3.9, .7, 0xffffff);
   palm(-23, -4); palm(-13, -14, 4.2); palm(8, -14.5); palm(16, -14, 4); palm(23, -4); palm(-10, 17, 4); palm(8, 16.5); palm(19, 11.5);
   for (const [x, z] of [[-22, -14], [-15, -6], [-10, -14], [0, -14], [22, -13], [15, 4], [22, 3.5], [-21, 3.5], [-15, 13], [6, 13.5], [11, 12.5], [-8, 14]]) bush(x, z, 1.1);
   for (let i = 0; i < 900; i++) { // grass tufts & tiny flowers
     const x = ((i * 7.31) % 80) - 40, z = ((i * 3.77 + i * i * .13) % 76) - 38;
-    if ((Math.abs(x) < 7 && z > -6 && z < 7) || (z > 4.9 && z < 10.6)) continue;
+    if ((Math.abs(x) < 7 && z > -6 && z < 7) || (z > 4.9 && z < 11.8)) continue;
     const m = i % 9 ? cone(root, .07, .2, 0x7fae52, x, 0, z, 5) : ball(root, .07, i % 2 ? 0xfff3a0 : 0xffb3c6, x, -.02, z);
     m.castShadow = false;
   }
@@ -257,7 +259,7 @@ export function buildWorld(scene) {
   });
 
   // tricycle driving along the street
-  const trike = group(root, -16, 0, 9.1);
+  const trike = group(root, -16, 0, 8.1);
   const wheel = (x, z) => { const w = cyl(trike, .28, .28, .16, 0x2e2a28, x, .28, z); w.rotation.x = Math.PI / 2; const h = cyl(trike, .1, .1, .18, 0xd9d2c3, x, .28, z); h.rotation.x = Math.PI / 2; };
   wheel(.75, -.45); wheel(-.55, -.45); wheel(-.3, .65);
   box(trike, .9, .3, .25, 0xd8503c, .2, .6, -.45); box(trike, .25, .55, .2, 0xd8503c, .7, .65, -.45);
@@ -266,13 +268,104 @@ export function buildWorld(scene) {
   box(trike, 1.7, .12, 1.45, 0xf2c14e, 0, 1.75, -.05, .06);
   for (const [x, z] of [[-.65, .55], [.4, .55], [.55, -.45]]) cyl(trike, .03, .03, .8, 0x777168, x, 1.35, z, 6);
   ball(trike, .19, 0xa86f48, .05, 1.35, -.45); cyl(trike, .16, .2, .4, 0x6fae62, .05, 1, -.45); ball(trike, .2, 0x2f4f80, .05, 1.46, -.45, 1, .6, 1);
-  animated.push((t, dt) => { trike.position.x += dt * 2.6; if (trike.position.x > 34) trike.position.x = -24; trike.position.y = Math.abs(Math.sin(t * 17)) * .025; });
+  animated.push(t => { trike.position.y = Math.abs(Math.sin(t * 17)) * .025; });
+
+  // more traffic: jeepneys and motorbikes, two lanes going opposite ways
+  const motor = color => {
+    const g = group(root);
+    for (const x of [-.45, .45]) cyl(g, .24, .24, .12, 0x2e2a28, x, .24, 0).rotation.x = Math.PI / 2;
+    box(g, .85, .22, .24, color, 0, .48, 0, .08); box(g, .45, .1, .22, 0x2e2a28, -.18, .64, 0);
+    cyl(g, .03, .03, .5, 0x777168, .42, .66, 0, 6); box(g, .08, .06, .5, 0x777168, .42, .92, 0);
+    cyl(g, .15, .19, .45, 0x4f8fc0, -.05, .92, 0); ball(g, .18, 0xa86f48, 0, 1.28, 0); ball(g, .2, color, 0, 1.38, 0, 1, .7, 1);
+    return g;
+  };
+  // [vehicle, lane z, speed (negative drives left), starting x, half length]
+  const traffic = [
+    [trike, 8.1, 2.6, -16, .9],
+    [motor(0xd8503c), 8.1, 5.2, -2, .7],
+    [makeJeepney(root, 0xf2a13e, 'DIVISORIA'), 8.1, 3.4, 16, 1.85],
+    [motor(0x2e2a28), 10.5, -4.6, 8, .7],
+    [motor(0x5f8f56), 10.5, -6, 26, .7],
+    [makeJeepney(root, 0x5f8f56, 'CUBAO'), 10.5, -3.2, -12, 1.85],
+  ].map(([v, z, speed, x, half]) => {
+    v.position.set(x, 0, z); v.rotation.y = speed < 0 ? Math.PI : 0;
+    return { v, z, half, dir: Math.sign(speed), max: Math.abs(speed) };
+  });
+  let ear; // where the player is standing
+  const LOOP = 58; // the road runs from x -24 to 34, then wraps around
+  const wrap = n => ((n % LOOP) + LOOP) % LOOP;
+  animated.push((t, dt) => {
+    for (const a of traffic) {
+      let gap = Infinity; // bumper to bumper, to the next vehicle ahead in this lane
+      for (const b of traffic) if (b !== a && b.z === a.z)
+        gap = Math.min(gap, wrap((b.v.position.x - a.v.position.x) * a.dir) - a.half - b.half);
+      const ease = Math.min(1, Math.max(0, (gap - .8) / 3)); // brake as we close in
+      const step = Math.min(a.max * ease * dt, Math.max(0, gap - .8));
+      a.v.position.x = wrap(a.v.position.x + 24 + step * a.dir) - 24;
+      if (!ear) continue;
+      const side = Math.sign(a.v.position.x - ear.x);
+      // whoosh as it reaches the player (the distance check skips the wrap-around)
+      if (step > 0 && a.side === -a.dir && side !== a.side && Math.abs(a.v.position.x - ear.x) < 2)
+        passBy(a.v === trike ? 'trike' : a.half > 1 ? 'jeep' : 'motor', a.dir, 1 / (1 + Math.abs(a.z - ear.z) * .2));
+      a.side = side;
+    }
+  });
 
   // sleeping aso
   const dog = group(root, 6.3, 0, 6.1, -.6);
   ball(dog, .3, 0xd9a35f, 0, .22, 0, 1.4, .8, 1); ball(dog, .2, 0xe2b374, .42, .27, .1);
   ball(dog, .08, 0x8a5a35, .42, .43, .02, .8, 1.3, .6); ball(dog, .05, 0x2a1b14, .6, .27, .15);
   animated.push(t => { dog.scale.y = 1 + Math.sin(t * 2) * .03; });
+
+  // strays (askal and pusakal), all kept outside the shop
+  const stray = (cat, coat, patch, [x1, z1], [x2, z2], pace = 0) => {
+    const g = group(root, x1, 0, z1); g.scale.setScalar(cat ? .7 : .9);
+    const body = group(g); // faces +x
+    ball(body, .24, coat, 0, .38, 0, 1.5, .85, .85);
+    ball(body, .1, patch, -.08, .53, .08, 1.3, .6, 1);
+    ball(body, .18, coat, .4, .58, 0);
+    ball(body, .08, patch, .54, .53, 0, 1.2, .8, 1);
+    for (const z of [-.1, .1]) {
+      ball(body, .025, 0x2a1b14, .56, .63, z * .7);
+      if (cat) cone(body, .07, .15, coat, .39, .7, z, 4);
+      else ball(body, .08, patch, .34, .68, z * 1.6, .7, 1.4, .6);
+    }
+    const legs = [[.22, .12], [.22, -.12], [-.22, .12], [-.22, -.12]].map(([x, z]) => {
+      const hip = group(body, x, .3, z);
+      cyl(hip, .045, .045, .3, coat, 0, -.15, 0, 6);
+      return hip;
+    });
+    const tail = group(body, -.34, .42, 0);
+    cyl(tail, .03, .045, .4, coat, 0, .18, 0, 6);
+    tail.rotation.z = cat ? .3 : .9;
+
+    const face = (dx, dz) => Math.atan2(-dz, dx);
+    g.rotation.y = face(x2 - x1, z2 - z1);
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    let at = 0, way = 1, rest = 1 + Math.random() * 3;
+    animated.push((t, dt) => {
+      tail.rotation.x = Math.sin(t * (cat ? 2 : 7) + x1) * .35;
+      const walking = pace > 0 && rest <= 0;
+      legs.forEach((leg, i) => (leg.rotation.z = walking ? Math.sin(t * 9 + (i % 3 ? Math.PI : 0)) * .5 : 0));
+      if (!pace) { body.scale.y = 1 + Math.sin(t * 2 + x1) * .025; return; }
+      if (rest > 0) { rest -= dt; return; }
+      g.rotation.y = face((x2 - x1) * way, (z2 - z1) * way);
+      at = Math.min(1, Math.max(0, at + way * pace * dt / len));
+      g.position.set(x1 + (x2 - x1) * at, 0, z1 + (z2 - z1) * at);
+      if (at === 0 || at === 1) { way = -way; rest = 2 + Math.random() * 5; }
+    });
+  };
+  // sidewalk in front
+  stray(false, 0xc98a4b, 0x8a5a35, [-12, 6.2], [-3.5, 6.2], .9);
+  stray(true, 0xf2a13e, 0xfff1d6, [-2.5, 5.6], [-.5, 5.6]);
+  stray(true, 0x2e2a28, 0xf4efe2, [4.6, 5.8], [6, 6.5], .5);
+  // side yards
+  stray(false, 0x4a3b32, 0xd9a35f, [-7.6, -1], [-8, 2], .7);
+  stray(true, 0xd9d2c3, 0x8d8780, [7.4, -2.4], [7.6, .6], .6);
+  // looban, across the road
+  stray(false, 0xf4efe2, 0xc98a4b, [-6, 12.3], [2, 12.2], 1.1);
+  stray(false, 0x8d8780, 0x4a3b32, [1.8, 15.4], [3.4, 15]);
+  stray(true, 0x9a7248, 0xf4efe2, [-2, 15], [1, 15.2], .5);
 
   const furniture = createFurnitureLayer(shop);
 
@@ -297,6 +390,7 @@ export function buildWorld(scene) {
     pickables, ovens, applyState, showStock, furniture, home: kubo.layer,
     update(t, dt, S, night, player) {
       if (S.area === 'bayan') return bayan.update(t, dt, night, player);
+      ear = player;
       animated.forEach(f => f(t, dt));
       furniture.update(t, dt);
       const d = new Date();

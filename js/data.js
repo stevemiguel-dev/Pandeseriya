@@ -6,6 +6,10 @@ export const INGREDIENTS = {
   butter: { name: 'Butter', icon: '🧈', price: 7 },
   coconut:{ name: 'Niyog',  icon: '🥥', price: 6 },
   cheese: { name: 'Cheese', icon: '🧀', price: 9 },
+  // sold to panaderya owners only (stage 2)
+  dahon: { name: 'Malunggay', icon: '🌿', price: 3, stage: 2 },
+  ube:    { name: 'Ube',    icon: '🍠', price: 8, stage: 2 },
+  egg:    { name: 'Itlog',  icon: '🥚', price: 5, stage: 2 },
 };
 
 export const RECIPES = {
@@ -17,6 +21,15 @@ export const RECIPES = {
     note: 'Rolled around buttery sugar filling.' },
   ensaymada: { name: 'Ensaymada', needs: { flour: 1, yeast: 1, butter: 1, sugar: 1, cheese: 1 }, batch: 4, time: 28, price: 24, level: 5, stage: 2, color: 0xeec46f,
     note: 'Coiled, buttered, showered in cheese.' },
+  // panaderya specials. `uses` is finished bread that goes back into the dough.
+  malunggay: { name: 'Malunggay Pandesal', needs: { flour: 1, yeast: 1, sugar: 1, dahon: 1 }, batch: 6, time: 14, price: 9, level: 1, stage: 2, color: 0x9fae52,
+    note: 'Pandesal flecked with green leaves.' },
+  kalihim: { name: 'Kalihim', needs: { flour: 1, yeast: 1, sugar: 1 }, uses: { pandesal: 3 }, batch: 5, time: 22, price: 16, level: 3, stage: 2, color: 0xc0392b,
+    note: 'Yesterday’s pandesal, reborn with a red secret.' },
+  ubecheese: { name: 'Ube Cheese Pandesal', needs: { flour: 1, yeast: 1, sugar: 1, ube: 1, cheese: 1 }, batch: 5, time: 24, price: 26, level: 4, stage: 2, color: 0x8e62a8,
+    note: 'Purple, soft, molten in the middle.' },
+  eggpie: { name: 'Egg Pie', needs: { flour: 1, butter: 1, sugar: 2, egg: 2 }, batch: 4, time: 36, price: 34, level: 5, stage: 2, color: 0xf2c14e,
+    note: 'Silky custard under a toasted top.' },
 };
 
 // Fixed bakery equipment (not movable). Furniture lives in furniture.js.

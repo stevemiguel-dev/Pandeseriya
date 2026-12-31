@@ -91,6 +91,12 @@ export function passBy(kind, dir, near = 1) {
   engine.frequency.exponentialRampToValueAtTime(freq * .85, mid + .2);
   play(engine, low, vol);
 }
+// An impatient horn somewhere in the gridlock.
+export function honk() {
+  if (!ctx || ctx.state !== 'running') return;
+  const t = ctx.currentTime, root = [62, 67, 74, 81][Math.random() * 4 | 0];
+  for (const at of Math.random() < .5 ? [0] : [0, .16]) for (const n of [root, root + 4]) tone(n, t + at, .12, .03, 'square');
+}
 export function sfx(name) {
   if (!ctx) return;
   const t = ctx.currentTime;

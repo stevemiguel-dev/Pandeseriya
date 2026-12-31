@@ -14,8 +14,8 @@ import { PETS } from './pets.js';
 const KEY = 'pandeserya-save-v2';
 const fresh = () => ({
   stage: 0, area: 'home', suki: {}, money: 10,
-  pantry: { flour: 2, yeast: 2, sugar: 2, butter: 0, coconut: 0, cheese: 0 },
-  bread: { pandesal: 0, pandecoco: 0, spanish: 0, ensaymada: 0 },
+  pantry: { flour: 2, yeast: 2, sugar: 2, butter: 0, coconut: 0, cheese: 0, dahon: 0, ube: 0, egg: 0 },
+  bread: { pandesal: 0, pandecoco: 0, spanish: 0, ensaymada: 0, malunggay: 0, kalihim: 0, ubecheese: 0, eggpie: 0 },
   ovens: [null, null], // { recipe, start, end }
   owned: {}, furniture: [], nextUid: 1, version: 4, chapters: {}, kubo: newKubo(false), paints: { cream: true }, paint: 'cream',
   served: 0, xp: 0, friends: {}, day: 1, clock: 0,
@@ -86,7 +86,8 @@ export function upgrade() {
   S.money -= next.cost; S.stage++; save(); return true;
 }
 export const ovenCount = () => (S.stage >= 2 && S.owned.oven2 ? 2 : 1);
-export const canBake = id => unlocked(id) && Object.entries(RECIPES[id].needs).every(([k, n]) => S.pantry[k] >= n);
+export const canBake = id => unlocked(id) && Object.entries(RECIPES[id].needs).every(([k, n]) => S.pantry[k] >= n)
+  && Object.entries(RECIPES[id].uses || {}).every(([k, n]) => S.bread[k] >= n);
 export const hearts = id => Math.min(5, Math.floor((S.friends[id] || 0) / 3));
 
 // Baker level: each level needs 80 XP more than the last.
@@ -135,6 +136,7 @@ export function startBake(id, now = Date.now(), by = null) {
   const i = S.ovens.findIndex((o, n) => !o && n < ovenCount());
   if (i < 0 || !canBake(id)) return false;
   for (const [k, n] of Object.entries(RECIPES[id].needs)) S.pantry[k] -= n;
+  for (const [k, n] of Object.entries(RECIPES[id].uses || {})) S.bread[k] -= n;
   S.ovens[i] = { recipe: id, start: now, end: now + timeOf(id) * 1000, masa: 4, by };
   save(); return true;
 }

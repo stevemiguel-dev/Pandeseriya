@@ -14,19 +14,19 @@ const PARKED = [7.7, 11.1, 4.2, 5.65]; // the jeepney
 const SAKAY = { x: 8.4, z: 6.2, face: Math.PI, label: 'Ride to the bayan' };
 const OX = 100;
 const BAYAN = {
-  grid: { minx: OX - 13, minz: -8, maxx: OX + 13, maxz: 9 },
+  grid: { minx: OX - 23, minz: -20, maxx: OX + 23, maxz: 19 },
   stations: {
-    uwi: { x: OX, z: 8.8, face: 0 },
-    ...Object.fromEntries(Object.entries(VENDORS).map(([id, v]) => ['stall_' + id, { x: OX + v.x, z: -1.9, face: Math.PI }])),
+    uwi: { x: OX + 4.6, z: 17.2, face: -1.57 },
+    ...Object.fromEntries(Object.entries(VENDORS).map(([id, v]) => ['stall_' + id, { x: OX + v.x, z: v.z + 1.7, face: Math.PI }])),
     ...Object.fromEntries(Object.entries(TOWNSFOLK).map(([id, p]) => ['talk_' + id, { x: OX + p.x + .55, z: p.z + .75, face: -2.5 }])),
   },
   blockers: [
-    [OX - 9.3, OX - 4.7, -3.3, 1.3], // monument
-    [OX + 1, OX + 11.4, -4.6, -2.55], // stalls
-    [OX - 2.3, OX - .5, -6.6, -5.9],
+    [OX - 2.9, OX + 2.9, -2.9, 2.9], // monument and pool
+    [OX + 2.3, OX + 3.7, 15.6, 19], // the parked jeepney
+    ...Object.values(VENDORS).map(v => [OX + v.x - 1.6, OX + v.x + 1.6, v.z - .8, v.z + 1.1]),
     ...Object.values(TOWNSFOLK).map(p => [OX + p.x - .15, OX + p.x + .15, p.z - .15, p.z + .15]),
   ],
-  queue: [], ovenTags: [], start: { x: OX + 3.2, z: 7.4 },
+  queue: [], ovenTags: [], start: { x: OX + 4.6, z: 15.8 },
 };
 const KUBO = {
   grid: HOME_GRID,

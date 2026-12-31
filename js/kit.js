@@ -54,6 +54,18 @@ export function breadMesh(parent, id, x, y, z, s = 1) {
   } else if (id === 'spanish') {
     const r = cyl(g, .085, .085, .3, 0xe2ad60, 0, .085, 0, 10); r.rotation.z = Math.PI / 2;
     for (const e of [-.17, .17]) ball(g, .06, 0xc98d45, e, .08, 0);
+  } else if (id === 'malunggay') {
+    ball(g, .13, 0xd39a55, 0, .07, 0, 1.25, .75, .95);
+    for (const [a, b] of [[-.07, .02], [.02, -.04], [.08, .03]]) ball(g, .025, 0x4f8a3c, a, .16, b);
+  } else if (id === 'kalihim') {
+    box(g, .28, .12, .2, 0xd9a05b, 0, .07, 0, .04);
+    box(g, .2, .03, .12, 0xc0392b, 0, .14, 0, .01);
+  } else if (id === 'ubecheese') {
+    ball(g, .13, 0x8e62a8, 0, .07, 0, 1.25, .75, .95);
+    ball(g, .05, 0xffd24d, 0, .16, 0, 1.2, .5, 1);
+  } else if (id === 'eggpie') {
+    cyl(g, .17, .13, .08, 0xd39a55, 0, .05, 0, 12);
+    cyl(g, .14, .14, .03, 0xa8611f, 0, .1, 0, 12);
   } else {
     ball(g, .16, 0xeebd62, 0, .07, 0, 1, .55, 1);
     ball(g, .11, 0xf3c974, 0, .14, 0, 1, .6, 1);

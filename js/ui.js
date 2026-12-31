@@ -68,7 +68,9 @@ export function createUI(game) {
 
   const hearts = n => '♥'.repeat(n) + '<i>' + '♡'.repeat(5 - n) + '</i>';
   const needs = r => Object.entries(r.needs).map(([k, n]) =>
-    `<span class="need ${G.S.pantry[k] < n ? 'short' : ''}">${icon(k)}${INGREDIENTS[k].name} ${G.S.pantry[k]}/${n}</span>`).join('');
+    `<span class="need ${G.S.pantry[k] < n ? 'short' : ''}">${icon(k)}${INGREDIENTS[k].name} ${G.S.pantry[k]}/${n}</span>`).join('') + Object.entries(r.uses || {}).map(([k, n]) =>
+    `<span class="need ${G.S.bread[k] < n ? 'short' : ''}">${icon(k)}${RECIPES[k].name} ${G.S.bread[k]}/${n}</span>`).join('');
+  const open_ = x => (x.stage || 0) <= G.S.stage; // hide panaderya goods until you have one
 
   const VIEWS = {
     intro: () => chapterView('intro'),
@@ -83,12 +85,12 @@ export function createUI(game) {
         <div class="row locked">${breadIcon(id)}<div class="grow"><b>${r.name}</b><div><small>Unlocks at baker level ${r.level}</small></div></div></div>`).join('') +
         `<button class="btn ghost" data-do="view" data-id="pantry">Buy ingredients</button>`];
     },
-    stall: v => [VENDORS[v].name, `<p class="quote">“${said}”</p>${VENDORS[v].goods.map(id => shopRow(id, v)).join('')}
+    stall: v => [VENDORS[v].name, `<p class="quote">“${said}”</p>${VENDORS[v].goods.filter(id => open_(INGREDIENTS[id])).map(id => shopRow(id, v)).join('')}
       <p class="sub">Suki: ${(G.S.suki[v] || 0) % 5}/5 purchases to a free extra</p>`],
     talk: id => [TOWNSFOLK[id].name, `<p class="sub">${TOWNSFOLK[id].role}</p><p class="quote">“${said}”</p><button class="btn big" data-do="chat">Kwentuhan pa</button>`],
-    pantry: () => G.S.area === 'bayan' ? ['Buy', '<p class="quote">You’re in town! Walk up to a stall in the palengke.</p>'] : ['Delivery to your door', `<p class="sub">The palengke in the bayan is cheaper.</p>` + Object.keys(INGREDIENTS).map(id => shopRow(id)).join('')],
-    stock: () => ['Inventory', `${(l => `<div class="levelline">Baker level ${l.lv}<div class="bar"><u style="width:${l.into / l.need * 100}%"></u></div><small>${l.into}/${l.need}</small></div>`)(G.level())}<h3>Fresh bread (${G.stockCount()}/${G.stockCap()})</h3><div class="grid">${Object.entries(RECIPES).map(([id, r]) => `<div class="card">${breadIcon(id)}<b>${G.S.bread[id]}</b><small>${r.name}</small></div>`).join('')}</div>
-      <h3>Ingredients</h3><div class="grid">${Object.entries(INGREDIENTS).map(([id, i]) => `<div class="card">${icon(id)}<b>${G.S.pantry[id]}</b><small>${i.name}</small></div>`).join('')}</div>`],
+    pantry: () => G.S.area === 'bayan' ? ['Buy', '<p class="quote">You’re in town! Walk up to a stall in the palengke.</p>'] : ['Delivery to your door', `<p class="sub">The palengke in the bayan is cheaper.</p>` + Object.keys(INGREDIENTS).filter(id => open_(INGREDIENTS[id])).map(id => shopRow(id)).join('')],
+    stock: () => ['Inventory', `${(l => `<div class="levelline">Baker level ${l.lv}<div class="bar"><u style="width:${l.into / l.need * 100}%"></u></div><small>${l.into}/${l.need}</small></div>`)(G.level())}<h3>Fresh bread (${G.stockCount()}/${G.stockCap()})</h3><div class="grid">${Object.entries(RECIPES).filter(([, r]) => open_(r)).map(([id, r]) => `<div class="card">${breadIcon(id)}<b>${G.S.bread[id]}</b><small>${r.name}</small></div>`).join('')}</div>
+      <h3>Ingredients</h3><div class="grid">${Object.entries(INGREDIENTS).filter(([, i]) => open_(i)).map(([id, i]) => `<div class="card">${icon(id)}<b>${G.S.pantry[id]}</b><small>${i.name}</small></div>`).join('')}</div>`],
     decor: () => G.S.stage < 2 ? upgradeView() : ['Furniture shop', shopView() +
       `<h3>Wall paint</h3><div class="grid">${Object.entries(PAINTS).map(([id, p]) => `<button class="card paint ${G.S.paint === id ? 'on' : ''}" data-do="paint" data-id="${id}" ${G.S.paints[id] || G.S.money >= p.price ? '' : 'disabled'}><span class="swatch" style="background:#${p.hex.toString(16).padStart(6, '0')}"></span><small>${p.name}</small><b>${G.S.paint === id ? 'On wall' : G.S.paints[id] ? 'Use' : '₱' + p.price}</b></button>`).join('')}</div>`],
     serve: c => c.bratty ? [c.npc.name, `<p class="sub">${c.npc.role}</p><p class="quote">“${c.line}”</p><p class="sub">Her tests: <b>${Object.values(TESTS).join(' → ')}</b>. Pass all three to earn ₱${REWARD.money} and ${REWARD.xp} XP.</p>

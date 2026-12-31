@@ -19,7 +19,7 @@ export function createOrderGame(onDone) {
   root.innerHTML = '<div style="background:var(--paper);border:2px solid var(--ink);border-radius:18px;padding:16px;width:min(92vw,380px);text-align:center;display:grid;gap:10px"><b></b><em></em><div style="height:90px;display:grid;place-items:center;font-size:1.3rem"></div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"></div><button class="btn ghost">Give up</button></div>';
   const [title, say, stage, pad, quit] = root.firstChild.children;
   const tools = root.firstChild.insertBefore(document.createElement('div'), quit);
-  const ids = Object.keys(RECIPES);
+  const ids = Object.keys(RECIPES).slice(0, 4); // she only knows the classics
   let active = false, round = 0, lives = LIVES, order = [], at = 0, listening = false, timers = [];
   let game = 'memory', stageNo = 0, raf = 0, press = null; // press: the action of the knead or cut test
   const later = (ms, f) => timers.push(setTimeout(f, ms));

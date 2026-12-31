@@ -158,7 +158,7 @@ export function buildWorld(scene) {
     }
     cases.forEach(c => c.traverse(m => (m.userData.uid = c.parent.children[0].userData.uid)));
     const slots = [-1.85, -.75, .95, 2.05];
-    Object.keys(RECIPES).forEach((id, i) => {
+    Object.keys(RECIPES).filter(id => left[id] > 0).slice(0, slots.length).forEach((id, i) => {
       for (let n = 0; n < Math.min(left[id], 9); n++)
         breadMesh(display, id, slots[i] - .28 + (n % 3) * .28, 1.14, -.2 + Math.floor(n / 3) * .2, .9);
     });

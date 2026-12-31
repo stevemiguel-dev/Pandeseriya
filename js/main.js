@@ -336,8 +336,9 @@ const SKY = [
 ];
 const DAY = 420, ca = new THREE.Color(), cb = new THREE.Color();
 function daylight(dt) {
-  G.S.clock += dt / DAY;
-  if (G.S.area === 'home') G.S.clock = Math.min(END, G.S.clock + dt / DAY);
+  // Time stops at nightfall wherever you are. Past 1 there is no sky colour and the game stops drawing.
+  // The clamp also repairs saves that already ran past it.
+  G.S.clock = Math.min(END, G.S.clock + (G.S.area === 'home' ? 2 : 1) * dt / DAY);
   const k = G.S.clock, i = SKY.findIndex((s, n) => k >= s[0] && k < SKY[n + 1][0]);
   const a = SKY[i], b = SKY[i + 1], f = (k - a[0]) / (b[0] - a[0]);
   const e = f * f * (3 - 2 * f);
@@ -387,7 +388,9 @@ function katulong(dt) {
     helper = helperId ? makeCharacter(scene, HELPERS[helperId].look) : null;
   }
   if (!helper) return;
-  const home = G.S.area === 'home', at = layout.stations.counter;
+  // The ride flips G.S.area to 'home' a moment before the town layout is swapped out,
+  // and the town has no counter, so wait for one.
+  const at = layout.stations.counter, home = G.S.area === 'home' && !!at;
   helper.visible = home;
   if (!home) return;
   helper.position.set(at.x + 1.2, 0, at.z); helper.userData.animate(dt, false);
@@ -425,7 +428,7 @@ function frame(now) {
     if (!blocked(p.x + sx, p.z)) p.x += sx;
     if (!blocked(p.x, p.z + sz)) p.z += sz;
     turn(player, Math.atan2(mx, mz), dt); moving = true;
-  } else moving = walk(player, playerPath, 4.2, dt);
+  } else moving = walk(player, playerPath, G.S.area === 'bayan' ? 5.6 : 4.2, dt);
   if (!playerPath.length) {
     marker.visible = false;
     if (pending) { const id = pending; pending = null; use(id); }

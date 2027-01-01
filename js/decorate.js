@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import * as G from './state.js';
 import * as F from './furniture.js';
 import * as H from './home.js';
+import { FIXTURES, spotOf, rectAt, fitsFixture } from './fixtures.js';
 import { preview } from './preview.js';
 const { SNAP, quarter } = F;
 
-export function createDecorator({ canvas, camera, scene, shop, home, sfx, onStart, onStop, onChange }) {
+export function createDecorator({ canvas, camera, scene, shop, home, fixtures, sfx, onStart, onStop, onChange }) {
   // The kubo and the panaderya each have their own things and rules.
   const kubo = () => G.S.stage < 2;
   const items = () => (kubo() ? G.S.kubo : G.S.furniture);
@@ -30,7 +31,17 @@ export function createDecorator({ canvas, camera, scene, shop, home, sfx, onStar
   const [label, rotateBtn, storeBtn, doneBtn] = bar.children;
 
   const item = () => items().find(i => i.uid === sel);
+  // Shop equipment can be dragged too, but not rotated or stored.
+  const isFixture = () => !kubo() && sel in FIXTURES;
+  function showFixture(at, ok) {
+    label.textContent = FIXTURES[sel].name;
+    rotateBtn.disabled = storeBtn.disabled = true;
+    const [a, b, c, d] = rectAt(sel, at);
+    mark.visible = true; mark.material.color.setHex(ok ? 0x55cc66 : 0xe0483c);
+    mark.scale.set(b - a, d - c, 1); mark.position.set((a + b) / 2, .05, (c + d) / 2); mark.rotation.set(-Math.PI / 2, 0, 0);
+  }
   function show(it = item(), ok = true) {
+    if (isFixture()) return showFixture(spotOf(G.S.fixtures, sel), true);
     label.textContent = it ? catalog()[it.id].name : 'Drag furniture to move it';
     rotateBtn.disabled = storeBtn.disabled = !it;
     mark.visible = !!it;
@@ -68,6 +79,16 @@ export function createDecorator({ canvas, camera, scene, shop, home, sfx, onStar
     if (!active || drag) return;
     aim(e);
     const hit = ray.intersectObjects(layer.root.children, true)[0];
+    if (!kubo()) {
+      const near = ray.intersectObjects(Object.values(fixtures).filter(g => g.visible), true)[0];
+      if (near && (!hit || near.distance < hit.distance)) {
+        sel = Object.keys(fixtures).find(id => { for (let o = near.object; o; o = o.parent) if (o === fixtures[id]) return true; });
+        const at = spotOf(G.S.fixtures, sel), p = ray.ray.intersectPlane(floor, hitPoint);
+        drag = { id: e.pointerId, fixture: true, off: p ? { x: at.x - p.x, z: at.z - p.z } : { x: 0, z: 0 }, next: at, ok: true };
+        canvas.setPointerCapture(e.pointerId);
+        sfx('click'); return show();
+      }
+    }
     if (!hit) { sel = null; return show(); }
     sel = hit.object.userData.uid;
     const it = item(), f = catalog()[it.id], p = target(f);
@@ -78,6 +99,15 @@ export function createDecorator({ canvas, camera, scene, shop, home, sfx, onStar
   canvas.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
     aim(e);
+    if (drag.fixture) {
+      if (!ray.ray.intersectPlane(floor, hitPoint)) return;
+      // snap in steps from the original spot, so it can always go back exactly
+      const [hx, hz] = FIXTURES[sel].home, step = (v, h) => h + Math.round((v - h) / .25) * .25;
+      const next = { x: step(hitPoint.x + drag.off.x, hx), z: step(hitPoint.z + drag.off.z, hz) };
+      drag.next = next; drag.ok = fitsFixture(sel, next, G.S.fixtures, G.S.furniture);
+      fixtures[sel].position.set(next.x, 0, next.z);
+      return showFixture(next, drag.ok);
+    }
     const it = item(), p = target(catalog()[it.id]);
     if (!p) return;
     const next = { ...it, x: snap(p.x + drag.off.x), z: snap(p.z + drag.off.z), r: p.r ?? it.r };
@@ -86,7 +116,12 @@ export function createDecorator({ canvas, camera, scene, shop, home, sfx, onStar
   });
   const drop = e => {
     if (!drag || e.pointerId !== drag.id) return;
-    const { next, ok } = drag; drag = null;
+    const { next, ok, fixture } = drag; drag = null;
+    if (fixture) {
+      if (ok && e.type !== 'pointercancel') { G.S.fixtures[sel] = next; G.save(); sfx('pop'); }
+      else sfx('no');
+      sync(); return show(); // sync puts the piece back if the spot was refused
+    }
     if (ok && e.type !== 'pointercancel') { commit(next); sfx('pop'); }
     else { sfx('no'); layer.sync(items()); show(); }
   };
@@ -108,7 +143,7 @@ export function createDecorator({ canvas, camera, scene, shop, home, sfx, onStar
     onStart(); tray(); show();
   }
   function stop() {
-    if (drag) { drag = null; layer.sync(items()); }
+    if (drag) { drag = null; sync(); }
     active = false; sel = null; bar.style.display = 'none'; grid.visible = mark.visible = false;
     onStop();
   }

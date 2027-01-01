@@ -17,8 +17,8 @@ const fresh = () => ({
   pantry: { flour: 2, yeast: 2, sugar: 2, butter: 0, coconut: 0, cheese: 0, dahon: 0, ube: 0, egg: 0 },
   bread: { pandesal: 0, pandecoco: 0, spanish: 0, ensaymada: 0, malunggay: 0, kalihim: 0, ubecheese: 0, eggpie: 0 },
   ovens: [null, null], // { recipe, start, end }
-  owned: {}, furniture: [], nextUid: 1, version: 4, chapters: {}, kubo: newKubo(false), paints: { cream: true }, paint: 'cream',
-  served: 0, xp: 0, friends: {}, day: 1, clock: 0,
+  owned: {}, fixtures: {}, furniture: [], nextUid: 1, version: 4, chapters: {}, kubo: newKubo(false), paints: { cream: true }, paint: 'cream',
+  served: 0, bulkDay: 0, xp: 0, friends: {}, day: 1, clock: 0,
   settings: { music: true, sfx: true, skill: true, autoDay: false }, seenIntro: false,
   look: { skin: 0xc98e62, shirt: 0xf2b84b, pants: 0x5d7a55, hair: 0x2c1c14, style: 'baker', apron: 0xfffaf0, cap: 0xd8503c },
   mastery: M.fresh(), helper: null, pets: {}, today: { gold: 0, xp: 0 },
@@ -167,11 +167,12 @@ export function tipBebang(money, xp) {
 }
 export function sell(npcId, recipe, qty, mult = 1) {
   if (!(S.bread[recipe] >= qty)) return null;
-  const fav = NEIGHBORS.find(n => n.id === npcId).likes === recipe;
+  const fav = NEIGHBORS.find(n => n.id === npcId)?.likes === recipe; // bulk buyers aren't neighbors
   const base = RECIPES[recipe].price * qty;
   const tip = Math.round(base * (hearts(npcId) * (M.has(S, 'town') ? 0.07 : 0.05) + (M.has(S, 'bango') ? 0.1 : 0) + (fav ? 0.1 : 0) + (level().lv - 1) * 0.02 + (M.has(S, 'ngiti') ? 0.1 : 0)));
   S.bread[recipe] -= qty; const bonus = M.has(S, 'margin') ? Math.floor(qty / 3) : 0, before = hearts(npcId);
-  const total = boost(base + tip + bonus, 'goldCarry');
+  const big = npcId === 'bulk' ? Math.round(base * .25) : 0; // paid extra for a large order
+  const total = boost(base + tip + bonus + big, 'goldCarry');
   S.money += total; S.today.gold += total; S.served++;
   S.friends[npcId] = (S.friends[npcId] || 0) + (fav && M.has(S, 'loyal') ? 2 : 1);
   M.gain(S, 'tindahan', (3 + qty + (fav ? 2 : 0)) * mult);

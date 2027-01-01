@@ -125,9 +125,38 @@ function spawnCustomer(forceId) {
     path: [new THREE.Vector3(2.7, 0, 6.4), new THREE.Vector3(2.7, 0, 3.9), new THREE.Vector3(spot.x, 0, spot.z)],
   });
 }
-// Once a day, after the morning rush starts. She never counts as a normal sale.
+// Every so often a stranger buys for a whole crowd.
+const BULK = [
+  ['Kuya Jun', 'Pakain sa mga walang tirahan', 'Pakakainin ko yung mga natutulog sa may simbahan.'],
+  ['Tita Baby', 'May handaan', 'Birthday ng apo ko! Damihan mo, ha.'],
+  ['Kap. Romy', 'Fiesta ng barangay', 'Fiesta bukas. Kailangan ng tinapay para sa lahat!'],
+  ['Ma’am Liza', 'Teacher', 'Recognition day ng mga bata. Pang-meryenda sana.'],
+  ['Mang Ben’s cousin', 'Lamay sa kanto', 'May lamay kami. Pang-kape ng mga bisita.'],
+];
+// One chance per day, from the late morning on, once you have a few sales behind you.
+function spawnBulk() {
+  if (G.S.bulkDay === G.S.day || G.S.served < 5 || G.S.clock < .2 || !G.hasItem('mesa')) return;
+  const slot = queueSpots().findIndex((_, i) => !customers.some(c => c.slot === i));
+  if (slot < 0) return;
+  G.S.bulkDay = G.S.day; G.save();
+  if (Math.random() > .4) return; // not today
+  const [name, role, line] = BULK[Math.random() * BULK.length | 0];
+  const known = Object.keys(RECIPES).filter(id => G.unlocked(id) && !RECIPES[id].uses);
+  const recipe = known[Math.random() * known.length | 0];
+  const most = Math.max(10, Math.min(30, Math.floor(G.stockCap() * .6)));
+  const qty = 10 + (Math.random() * (most - 9) | 0);
+  const mesh = makeCharacter(scene, NEIGHBORS[Math.random() * NEIGHBORS.length | 0].look), spot = queueSpots()[slot];
+  mesh.position.set(-11, 0, 6.4);
+  customers.push({
+    npc: { id: 'bulk', name, role, thanks: ['Maraming salamat! Ang dami nilang matutuwa.'] },
+    recipe, qty, slot, mesh, line, state: 'arriving', patience: 300,
+    path: [new THREE.Vector3(2.7, 0, 6.4), new THREE.Vector3(2.7, 0, 3.9), new THREE.Vector3(spot.x, 0, spot.z)],
+  });
+  ui.toast(`Big order! ${name} needs ${qty} ${RECIPES[recipe].name}.`, true);
+}
+// Every third day, after the morning rush starts. She never counts as a normal sale.
 function spawnBebang() {
-  if (G.S.maritesDay === G.S.day || !G.hasItem('mesa')) return;
+  if ((G.S.maritesDay && G.S.day - G.S.maritesDay < 3) || !G.hasItem('mesa')) return;
   const slot = queueSpots().findIndex((_, i) => !customers.some(c => c.slot === i));
   if (slot < 0) return;
   G.S.maritesDay = G.S.day; G.save();
@@ -279,8 +308,8 @@ const ui = createUI({
 
 // ---------- decorating ----------
 const decorator = createDecorator({
-  canvas, camera, scene, shop: world.furniture, home: world.home, sfx,
-  onChange: useGrid,
+  canvas, camera, scene, shop: world.furniture, home: world.home, fixtures: world.fixtures, sfx,
+  onChange() { world.applyState(G.S); useGrid(); },
   onStart() {
     ui.close(); ui.editing(true); keys.clear(); playerPath = []; pending = null; arrivedFace = null; marker.visible = false;
     customers.splice(0).forEach(c => scene.remove(c.mesh));
@@ -441,7 +470,7 @@ function frame(now) {
   if (!decorator.active && G.S.area === 'home' && G.S.clock < END && spawnIn <= 0 && customers.filter(c => !c.bratty && c.state !== 'leaving').length < (G.S.served < 2 ? 1 : G.S.stage < 2 ? 2 : 3)) {
     spawnCustomer(); spawnIn = 6 + Math.random() * 7 - (G.S.stage >= 2 && G.S.owned.table ? 2 : 0) - (has(G.S, 'balik') ? 1.5 : 0);
   }
-  if (!decorator.active && !ui.modal && G.S.area === 'home' && G.S.clock < END) spawnBebang();
+  if (!decorator.active && !ui.modal && G.S.area === 'home' && G.S.clock < END) { spawnBebang(); spawnBulk(); }
   for (let i = customers.length - 1; i >= 0; i--) {
     const c = customers[i], m = walk(c.mesh, c.path, 2.5, dt);
     c.mesh.userData.animate(dt, m);

@@ -6,6 +6,7 @@ import { PAINTS, RECIPES } from './data.js';
 
 import { buildKubo } from './kubo.js';
 import { buildBayan } from './bayan.js';
+import { applyFixtures, spotOf } from './fixtures.js';
 import { makeJeepney } from './jeepney.js';
 import { passBy } from './audio.js';
 import { createFurnitureLayer } from './furniture.js';
@@ -139,6 +140,7 @@ export function buildWorld(scene) {
   const display = group(counter);
   tag(counter, 'counter');
 
+  const fixtures = { counter, table, pantry, oven0: ovens[0].g, oven1: ovens[1].g };
   let lastStock = '';
   function showStock(bread) {
     const cases = [...furniture.objects.values()].map(o => o.g.getObjectByName('stock')).filter(Boolean);
@@ -378,7 +380,10 @@ export function buildWorld(scene) {
   const bayan = buildBayan(scene, tag);
 
   function applyState(S) {
-    shop.visible = S.stage >= 2; kubo.group.visible = S.stage < 2;
+    applyFixtures(S.fixtures);
+      for (const [id, g] of Object.entries(fixtures)) { const at = spotOf(S.fixtures, id); g.position.x = at.x; g.position.z = at.z; }
+      oven2Slot.position.copy(ovens[1].g.position);
+      shop.visible = S.stage >= 2; kubo.group.visible = S.stage < 2;
     kubo.pot.visible = S.stage === 0; kubo.lata.visible = S.stage === 1;
     furniture.sync(S.furniture); kubo.layer.sync(S.kubo);
     ovens[1].g.visible = !!S.owned.oven2;
@@ -387,6 +392,7 @@ export function buildWorld(scene) {
   }
 
   return {
+    fixtures,
     pickables, ovens, applyState, showStock, furniture, home: kubo.layer,
     update(t, dt, S, night, player) {
       if (S.area === 'bayan') return bayan.update(t, dt, night, player);

@@ -116,7 +116,7 @@ export function fits(it, all) {
   return f.flat || reachable([...others, it]);
 }
 // Nothing may wall off a work spot.
-function reachable(items) {
+export function reachable(items) {
   const L = layoutFor(2), g = L.grid, C = .4, m = .22;
   const solid = [...L.blockers, ...items.filter(i => !FURNITURE[i.id].wall && !FURNITURE[i.id].flat).map(rectOf)];
   const free = (x, z) => x >= g.minx && x <= g.maxx && z >= g.minz && z <= g.maxz && !solid.some(([a, b, c, d]) => x > a - m && x < b + m && z > c - m && z < d + m);
